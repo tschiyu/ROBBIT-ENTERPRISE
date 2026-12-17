@@ -1,4 +1,4 @@
-export const VERSION = '2.3.0',
+export const VERSION = '2.4.0',
   SCHEMA = 1;
 export const uid = () => crypto.randomUUID();
 export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
@@ -212,6 +212,17 @@ const records = (x) =>
   x.length <= 100000 &&
   x.every((v) => v && nonempty(v.id)) &&
   new Set(x.map((v) => v.id)).size === x.length;
+// Optional schema-1 product composition. Old photos use the original proportions.
+export const defaultPhotoFrame = () => ({mode: 'auto', zoom: 100, x: 50, y: 50});
+export const validPhotoFrame = (f) =>
+  !!f && typeof f === 'object' && !Array.isArray(f) &&
+  ['auto','cover'].includes(f.mode) &&
+  Number.isInteger(f.zoom) && f.zoom >= 100 && f.zoom <= 300 &&
+  Number.isInteger(f.x) && f.x >= 0 && f.x <= 100 &&
+  Number.isInteger(f.y) && f.y >= 0 && f.y <= 100;
+export const photoFrame = (p) => validPhotoFrame(p.photoFrame) ? {...p.photoFrame} : defaultPhotoFrame();
+export const isDefaultPhotoFrame = (f) =>
+  f.mode === 'auto' && f.zoom === 100 && f.x === 50 && f.y === 50;
 const image = (x) =>
   typeof x === 'string' &&
   (x === '' ||
@@ -258,6 +269,7 @@ export function validate(s) {
           p.prices &&
           c.tiers.every((t) => Object.hasOwn(p.prices, t) && nullable(p.prices[t])) &&
           image(p.image) &&
+          (p.photoFrame === undefined || (!!p.image && validPhotoFrame(p.photoFrame))) &&
           (p.stock === null || qty(p.stock)) &&
           str(p.note),
         '產品',

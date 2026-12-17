@@ -232,3 +232,30 @@ test('mixed orders, cancellations, and shipping expense reconciliation', () => {
   assert.throws(()=>M.shippingFields('buyer',-1));
   assert.throws(()=>M.shippingFields('invalid',0));
 });
+
+test('photo frame defaults retain legacy photos without modifying their stored product', () => {
+  const {p,s}=fixture();
+  const before=structuredClone(s);
+  assert.equal(M.validate(s),s);
+  const f=M.photoFrame(p);
+  assert.deepEqual(f,{mode:'auto',zoom:100,x:50,y:50});
+  f.zoom=150;
+  assert.deepEqual(s,before);
+  assert.equal(M.isDefaultPhotoFrame(M.photoFrame(p)),true);
+});
+test('optional photo composition round trips and rejects unsafe or out-of-range settings', () => {
+  const {p,s}=fixture();
+  p.photoFrame={mode:'cover',zoom:175,x:20,y:80};
+  assert.equal(M.validate(s),s);
+  assert.deepEqual(M.photoFrame(JSON.parse(JSON.stringify(p))),p.photoFrame);
+  const f={...p.photoFrame};
+  for(const invalid of [null,[],{}, {...f,mode:'url()'}, {...f,zoom:99}, {...f,zoom:301}, {...f,zoom:150.5}, {...f,x:-1}, {...f,y:101}, {...f,zoom:'150'}, {...f,x:'50; color:red'}]){
+    p.photoFrame=invalid;
+    assert.throws(()=>M.validate(s),/產品/);
+  }
+  p.photoFrame=f;
+  p.image='';
+  assert.throws(()=>M.validate(s),/產品/);
+  delete p.photoFrame;
+  assert.equal(M.validate(s),s);
+});

@@ -1,7 +1,7 @@
 """Run against a local HTTP server with a disposable Chromium profile only."""
 
 from pathlib import Path
-import os, tempfile, json, csv, io
+import os, tempfile, json, csv, io, base64
 from datetime import date, timedelta
 from playwright.sync_api import sync_playwright, expect
 
@@ -51,9 +51,71 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert not page.locator("input[name=cost],input[name=pack]").count()
     page.locator("input[name=price1]").fill("150")
     page.locator("input[name=stock]").fill("30")
-    page.locator("#photo-file").set_input_files(str(root / "assets/peanut.webp"))
-    expect(page.locator("#photo-preview")).to_be_visible()
+    # Exercise both portrait and landscape uploads; generated pixels are test fixtures only.
+    def upload_fixture(w,h):
+        url=page.evaluate("""([w,h])=>{const c=document.createElement('canvas');c.width=w;c.height=h;
+        const x=c.getContext('2d');x.fillStyle='#e2efdd';x.fillRect(0,0,w,h);
+        x.fillStyle='#45765b';x.fillRect(w*.1,h*.1,w*.8,h*.8);
+        x.fillStyle='#efe8d7';x.fillRect(w*.2,h*.2,w*.6,h*.6);return c.toDataURL('image/png')}""",[w,h])
+        page.locator("#photo-file").set_input_files({"name":"fixture.png","mimeType":"image/png","buffer":base64.b64decode(url.split(",")[1])})
+        page.wait_for_function("()=>document.querySelector('#photo-preview').src.startsWith('data:image/jpeg') && !document.querySelector('#modal-form [type=submit]').disabled")
+        page.wait_for_function("()=>document.querySelector('#photo-preview').complete && document.querySelector('#photo-preview').naturalWidth>0")
+    def ratio(loc):
+        return loc.evaluate("(e)=>{const r=e.getBoundingClientRect();return r.width/r.height}")
+    upload_fixture(600,1600)
+    assert page.locator("#photo-preview").evaluate("(e)=>e.naturalHeight")==1200
+    assert abs(ratio(page.locator("#photo-frame"))-600/1600)<.02
     modal_save()
+    expect(candy.locator(".photo")).to_have_class("photo has-image photo-auto")
+    assert abs(ratio(candy.locator(".photo"))-600/1600)<.02
+    candy.get_by_role("button", name="編輯").click()
+    upload_fixture(1800,800)
+    assert page.locator("#photo-preview").evaluate("(e)=>e.naturalWidth")==1200
+    assert abs(ratio(page.locator("#photo-frame"))-1800/800)<.02
+    page.locator("#photo-layout").select_option("cover")
+    assert abs(ratio(page.locator("#photo-frame"))-4/3)<.02
+    page.locator("#photo-scale").press("End")
+    expect(page.locator("#photo-scale-text")).to_have_text("300%")
+    page.locator("#photo-x").press("Home")
+    page.locator("#photo-y").press("End")
+    page.locator("#photo-reset").click()
+    expect(page.locator("#photo-layout")).to_have_value("auto")
+    expect(page.locator("#photo-scale-text")).to_have_text("100%")
+    # Retain real reference photo for the rest of the order/backup regression.
+    page.locator("#photo-file").set_input_files(str(root / "assets/peanut.webp"))
+    page.wait_for_function("()=>document.querySelector('#photo-preview').naturalWidth === 600 && !document.querySelector('#modal-form [type=submit]').disabled")
+    expect(page.locator("#photo-preview")).to_be_visible()
+    page.locator("#photo-layout").select_option("cover")
+    page.locator("#photo-scale").press("End")
+    page.locator("#photo-x").press("Home")
+    page.locator("#photo-y").press("End")
+    modal_save()
+    expect(candy.locator(".photo")).to_have_class("photo has-image photo-cover")
+    assert abs(ratio(candy.locator(".photo"))-4/3)<.02
+    assert candy.locator(".photo").evaluate("(e)=>e.style.getPropertyValue('--photo-zoom')")=="3"
+    # Viewer starts with full original proportions, independently of cropped card.
+    candy.get_by_role("button",name="放大查看 古早味花生糖").click()
+    page.wait_for_function("()=>document.querySelector('#photo-view-img').naturalWidth>0")
+    expect(page.locator("#photo-view-percent")).to_have_text("100%")
+    assert abs(ratio(page.locator("#photo-view-img"))-600/448)<.02
+    page.locator("#photo-view-zoom").press("End")
+    expect(page.locator("#photo-view-percent")).to_have_text("400%")
+    stage=page.locator("#photo-view-stage")
+    assert stage.evaluate("(e)=>e.scrollWidth>e.clientWidth && e.scrollHeight>e.clientHeight")
+    before=stage.evaluate("(e)=>[e.scrollLeft,e.scrollTop]")
+    r=stage.bounding_box()
+    page.mouse.move(r["x"]+r["width"]/2,r["y"]+r["height"]/2)
+    page.mouse.down()
+    page.mouse.move(r["x"]+r["width"]/2-80,r["y"]+r["height"]/2-60,steps=4)
+    page.mouse.up()
+    assert stage.evaluate("(e)=>[e.scrollLeft,e.scrollTop]") != before
+    page.locator("#photo-view-reset").click()
+    expect(page.locator("#photo-view-percent")).to_have_text("100%")
+    page.locator("#dialog").get_by_role("button",name="關閉",exact=True).click()
+    candy.get_by_role("button",name="編輯").click()
+    expect(page.locator("#photo-layout")).to_have_value("cover")
+    expect(page.locator("#photo-scale")).to_have_value("300")
+    page.locator("#dialog").get_by_role("button",name="關閉",exact=True).click()
     expect(candy).to_contain_text("$150")
     expect(candy).not_to_contain_text("成本")
     expect(candy).not_to_contain_text("價差")
@@ -148,6 +210,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     dl.value.save_as(str(backup))
     raw_backup=json.loads(backup.read_text())
     assert raw_backup["schema"] == 1
+    photo=next(p for p in raw_backup["cycles"][0]["products"] if p["name"]=="古早味花生糖")
+    assert photo["photoFrame"]=={"mode":"cover","zoom":300,"x":0,"y":100}
+    assert photo["image"].startswith("data:image/jpeg;base64,")
     assert raw_backup["cycles"][0]["orders"][0]["lines"][0]["cost"] is None
     assert raw_backup["cycles"][0]["expenses"][0]["amount"]==2000
     assert raw_backup["cycles"][0]["orders"][0]["shipping"]==raw_backup["cycles"][0]["orders"][0]["shippingCost"]==6000
@@ -207,6 +272,26 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
             "document.documentElement.scrollWidth <= innerWidth+1"
         ), f"overflow at {width}px"
     page.set_viewport_size({"width": 390, "height": 844})
+    page.locator(".mobile-nav").get_by_role("button",name="商品",exact=True).click()
+    expect(candy.locator(".photo")).to_have_class("photo has-image photo-cover")
+    candy.get_by_role("button",name="放大查看 古早味花生糖").click()
+    expect(page.locator("#photo-view-percent")).to_have_text("100%")
+    stage=page.locator("#photo-view-stage")
+    assert stage.evaluate("(e)=>e.getBoundingClientRect().width<=innerWidth")
+    # Chromium touch events exercise the real pointer-based pinch implementation.
+    session=ctx.new_cdp_session(page)
+    r=stage.bounding_box()
+    x,y=r["x"]+r["width"]/2,r["y"]+r["height"]/2
+    def touch(kind,pts):
+        session.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":[{"x":px,"y":py,"id":i} for i,(px,py) in enumerate(pts)]})
+    touch("touchStart",[(x-35,y),(x+35,y)])
+    touch("touchMove",[(x-65,y),(x+65,y)])
+    touch("touchEnd",[])
+    assert int(page.locator("#photo-view-zoom").input_value())>100
+    page.locator("#photo-view-reset").click()
+    expect(page.locator("#photo-view-percent")).to_have_text("100%")
+    session.detach()
+    page.locator("#dialog").get_by_role("button",name="關閉",exact=True).click()
     page.locator(".mobile-nav").get_by_role("button", name="訂單", exact=True).click()
     expect(page.locator(".order-table")).to_contain_text("部分收款")
     page.get_by_role("button",name="新增訂單",exact=False).first.click()
@@ -242,5 +327,5 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert not errors, errors
     browser.close()
     print(
-        "PASS: DEMO, CRUD, photo, initial/partial/full payment, filters/CSV, income/expense balance, expense add/edit/delete, compatible backup/restore, multi-tab, phone widths, offline."
+        "PASS: DEMO, CRUD, photo portrait/landscape, layout, zoom, touch, persistence, initial/partial/full payment, filters/CSV, income/expense balance, expense add/edit/delete, compatible backup/restore, multi-tab, phone widths, offline."
     )

@@ -100,16 +100,25 @@ export async function photo(file) {
       URL.revokeObjectURL(url);
     }
   }
-  const canvas = document.createElement('canvas'),
-    scale = Math.min(1, 720 / Math.max(bmp.width, bmp.height));
-  canvas.width = Math.max(1, Math.round(bmp.width * scale));
-  canvas.height = Math.max(1, Math.round(bmp.height * scale));
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  bmp.close?.();
-  let out = canvas.toDataURL('image/jpeg', 0.8);
-  if (out.length > 1200000) throw Error('圖片過大，請選較小圖片');
-  return out;
+  // Keep more detail for the photo viewer while retaining the schema-1 size limit.
+  const canvas = document.createElement('canvas');
+  try {
+    for (const maxSide of [1200, 960, 720]) {
+      const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+      canvas.width = Math.max(1, Math.round(bmp.width * scale));
+      canvas.height = Math.max(1, Math.round(bmp.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      for (const quality of [.86,.76,.66]) {
+        const out = canvas.toDataURL('image/jpeg', quality);
+        if (out.startsWith('data:image/jpeg;base64,') && out.length <= 1200000) return out;
+      }
+    }
+    throw Error('圖片過大，請選較小圖片');
+  } finally {
+    bmp.close?.();
+  }
 }

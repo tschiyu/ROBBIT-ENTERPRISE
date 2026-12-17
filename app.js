@@ -91,6 +91,7 @@ const glyphs = {
     '<path d="M3 5h12v13H3zM15 9h4l3 4v5h-7"/><circle cx="7" cy="19" r="2"/><circle cx="18" cy="19" r="2"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   alert: '<path d="M12 3 2 21h20L12 3zM12 9v5m0 3h.01"/>',
+  zoom: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5M7.5 10.5h6m-3-3v6"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
 };
@@ -972,6 +973,14 @@ function home() {
     }</section></div>`
   );
 }
+function photoStyle(frame) {
+  // Values come from the validated model or from bounded native controls.
+  return `--photo-zoom:${frame.zoom / 100};--photo-x:${frame.x}%;--photo-y:${frame.y}%`;
+}
+function productPhoto(p, n) {
+  const frame = M.photoFrame(p);
+  return `<div class="photo ${p.image ? 'has-image photo-' + frame.mode : ''}" style="${photoStyle(frame)}">${p.image ? `<button type="button" class="photo-open" data-act="photo-view" data-id="${E(p.id)}" aria-label="放大查看 ${E(p.name)}" title="放大查看"><img loading="lazy" decoding="async" src="${E(p.image)}" alt="${E(p.name)}"><span class="photo-zoom-icon">${icon('zoom')}</span></button>` : icon('box')}<span class="photo-badge">${n === null ? '未追蹤庫存' : n <= 5 ? '低庫存 · ' + n : '在庫 ' + n}</span></div>`;
+}
 function products() {
   const x = c(),
     ps = [...x.products].sort((a, b) =>
@@ -1007,7 +1016,7 @@ function products() {
       .map((p) => {
         const n = M.stock(x, p),
           price = p.prices[x.tiers[0]];
-        return `<article class="product" data-search="${E([p.name, p.sku, p.unit].join(' '))}" data-low="${n !== null && n <= 5}"><div class="photo">${p.image ? `<img loading="lazy" src="${E(p.image)}" alt="${E(p.name)}">` : icon('box')}<span class="photo-badge">${n === null ? '未追蹤庫存' : n <= 5 ? '低庫存 · ' + n : '在庫 ' + n}</span></div><div class="product-body"><div class="product-title"><h3>${E(p.name)}</h3><div class="muted">${E(p.unit || '無規格')} · ${E(p.sku || '無 SKU')}</div></div><div class="product-primary"><span>${E(x.tiers[0])}</span><strong>${F(price)}</strong></div><div class="prices">${x.tiers
+        return `<article class="product" data-search="${E([p.name, p.sku, p.unit].join(' '))}" data-low="${n !== null && n <= 5}">${productPhoto(p, n)}<div class="product-body"><div class="product-title"><h3>${E(p.name)}</h3><div class="muted">${E(p.unit || '無規格')} · ${E(p.sku || '無 SKU')}</div></div><div class="product-primary"><span>${E(x.tiers[0])}</span><strong>${F(price)}</strong></div><div class="prices">${x.tiers
           .slice(1)
           .map((t) => `<div><span>${E(t)}</span><strong>${F(p.prices[t])}</strong></div>`)
           .join(
@@ -1285,6 +1294,104 @@ function cycleModal(id) {
     },
   );
 }
+// Viewing always uses the whole stored photo, independently of a cropped card.
+function photoViewer(id) {
+  const p = find(requireCycle().products, id);
+  if (!p?.image) throw Error('沒有商品照片');
+  const form = modal(
+    E(p.name),
+    `<div class="photo-viewer"><div id="photo-view-stage" class="photo-view-stage" tabindex="0" aria-label="商品完整照片，可拖曳或使用方向鍵移動"><div id="photo-view-canvas" class="photo-view-canvas"><img id="photo-view-img" src="${E(p.image)}" alt="${E(p.name)}" draggable="false"></div></div><div class="photo-view-tools"><button id="photo-minus" type="button" aria-label="縮小">−</button><label class="sr-only" for="photo-view-zoom">檢視縮放</label><input id="photo-view-zoom" type="range" min="100" max="400" step="1" value="100"><button id="photo-plus" type="button" aria-label="放大">＋</button><output id="photo-view-percent">100%</output><button id="photo-view-reset" type="button" class="small">完整圖片</button></div><p class="muted photo-tip">拖曳、滑鼠滾輪或雙指縮放；100% 為完整圖片。</p><p id="photo-view-error" class="notice" hidden>無法顯示此照片，請重新上傳。</p></div>`,
+    null,
+  );
+  const stage = form.querySelector('#photo-view-stage'),
+    canvas = form.querySelector('#photo-view-canvas'),
+    img = form.querySelector('#photo-view-img'),
+    slider = form.querySelector('#photo-view-zoom'),
+    percent = form.querySelector('#photo-view-percent');
+  let zoom = 100;
+  function layout(next = zoom, ax = stage.clientWidth / 2, ay = stage.clientHeight / 2) {
+    if (!img.naturalWidth || !stage.clientWidth || !stage.clientHeight) return;
+    const w = stage.clientWidth, h = stage.clientHeight;
+    const oldW = img.clientWidth, oldH = img.clientHeight;
+    const oldX = (canvas.clientWidth - oldW) / 2, oldY = (canvas.clientHeight - oldH) / 2;
+    const u = oldW ? Math.max(0, Math.min(1, (stage.scrollLeft + ax - oldX) / oldW)) : .5;
+    const v = oldH ? Math.max(0, Math.min(1, (stage.scrollTop + ay - oldY) / oldH)) : .5;
+    zoom = Math.max(100, Math.min(400, Math.round(next)));
+    const scale = Math.min(w / img.naturalWidth, h / img.naturalHeight) * zoom / 100;
+    const iw = Math.max(1, Math.floor(img.naturalWidth * scale)),
+      ih = Math.max(1, Math.floor(img.naturalHeight * scale));
+    const cw = Math.max(w, iw), ch = Math.max(h, ih);
+    Object.assign(img.style, {width: iw + 'px', height: ih + 'px'});
+    Object.assign(canvas.style, {width: cw + 'px', height: ch + 'px'});
+    stage.scrollLeft = (cw - iw) / 2 + iw * u - ax;
+    stage.scrollTop = (ch - ih) / 2 + ih * v - ay;
+    slider.value = zoom;
+    percent.textContent = zoom + '%';
+    form.querySelector('#photo-minus').disabled = zoom === 100;
+    form.querySelector('#photo-plus').disabled = zoom === 400;
+  }
+  slider.oninput = () => layout(Number(slider.value));
+  form.querySelector('#photo-minus').onclick = () => layout(zoom - 25);
+  form.querySelector('#photo-plus').onclick = () => layout(zoom + 25);
+  form.querySelector('#photo-view-reset').onclick = () => layout(100);
+  img.onload = () => layout();
+  img.onerror = () => { form.querySelector('#photo-view-error').hidden = false; };
+  if (img.complete) img.naturalWidth ? layout() : img.onerror();
+  const observer = new ResizeObserver(() => form.isConnected ? layout() : observer.disconnect());
+  observer.observe(stage);
+  dialog.addEventListener('close', () => observer.disconnect(), {once:true});
+  stage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const r = stage.getBoundingClientRect();
+    layout(zoom + (e.deltaY < 0 ? 20 : -20), e.clientX - r.left, e.clientY - r.top);
+  }, {passive:false});
+  stage.addEventListener('keydown', (e) => {
+    const arrows = {ArrowLeft:[-40,0],ArrowRight:[40,0],ArrowUp:[0,-40],ArrowDown:[0,40]};
+    if (arrows[e.key]) {
+      e.preventDefault();
+      stage.scrollLeft += arrows[e.key][0];
+      stage.scrollTop += arrows[e.key][1];
+    } else if (['+','=','-','0'].includes(e.key)) {
+      e.preventDefault();
+      layout(e.key === '0' ? 100 : zoom + (e.key === '-' ? -25 : 25));
+    }
+  });
+  stage.addEventListener('dblclick', (e) => {
+    const r = stage.getBoundingClientRect();
+    layout(zoom === 100 ? 200 : 100, e.clientX - r.left, e.clientY - r.top);
+  });
+  const points = new Map();
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    stage.setPointerCapture(e.pointerId);
+    points.set(e.pointerId, {x:e.clientX,y:e.clientY});
+    stage.classList.add('dragging');
+  });
+  stage.addEventListener('pointermove', (e) => {
+    const last = points.get(e.pointerId);
+    if (!last) return;
+    const current = {x:e.clientX,y:e.clientY};
+    if (points.size === 1) {
+      stage.scrollLeft -= current.x - last.x;
+      stage.scrollTop -= current.y - last.y;
+    } else if (points.size === 2) {
+      const other = [...points.entries()].find(([id]) => id !== e.pointerId)[1];
+      const before = Math.hypot(last.x - other.x,last.y - other.y);
+      const after = Math.hypot(current.x - other.x,current.y - other.y);
+      if (before > 0) {
+        const r = stage.getBoundingClientRect();
+        layout(zoom * after / before, (current.x + other.x) / 2 - r.left, (current.y + other.y) / 2 - r.top);
+        stage.scrollLeft -= (current.x - last.x) / 2;
+        stage.scrollTop -= (current.y - last.y) / 2;
+      }
+    }
+    points.set(e.pointerId,current);
+  });
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) stage.addEventListener(event,(e) => {
+    points.delete(e.pointerId);
+    if (!points.size) stage.classList.remove('dragging');
+  });
+}
 function productModal(id) {
   let x = writable(),
     p = find(x.products, id) || {
@@ -1299,10 +1406,10 @@ function productModal(id) {
       note: '',
       image: '',
     };
-  let img = p.image;
+  let img = p.image, frame = M.photoFrame(p), photoTicket = 0;
   let form = modal(
     id ? '編輯商品' : '新增商品',
-    `<div class="form-grid">${field('商品名稱', textInput('name', p.name, 'text', 'required maxlength="100"'), 'full')}${field('SKU / 商品編號', textInput('sku', p.sku, 'text', 'maxlength="50"'))}${field('規格 / 單位', textInput('unit', p.unit, 'text', 'placeholder="300g / 1組"'))}${x.tiers.map((t, i) => field(E(t), money('price' + i, p.prices[t], true))).join('')}${field('總可供銷售數量（空白不追蹤）', textInput('stock', p.stock ?? '', 'number', 'min="0" step="1" max="1000000"'), 'full')}${field('商品照片', `<div class="actions"><img class="photo-preview" id="photo-preview" ${img ? 'src="' + E(img) + '"' : 'hidden'} alt="商品照片預覽"><input id="photo-file" type="file" accept="image/*">${btn('移除照片', 'photo-clear', '', 'small')}</div>`, 'full')}${field('備註', area('note', p.note), 'full')}</div>`,
+    `<div class="form-grid">${field('商品名稱', textInput('name', p.name, 'text', 'required maxlength="100"'), 'full')}${field('SKU / 商品編號', textInput('sku', p.sku, 'text', 'maxlength="50"'))}${field('規格 / 單位', textInput('unit', p.unit, 'text', 'placeholder="300g / 1組"'))}${x.tiers.map((t, i) => field(E(t), money('price' + i, p.prices[t], true))).join('')}${field('總可供銷售數量（空白不追蹤）', textInput('stock', p.stock ?? '', 'number', 'min="0" step="1" max="1000000"'), 'full')}<div class="full photo-editor"><h3>商品照片</h3><div class="photo-file-row"><label for="photo-file" class="sr-only">選擇商品照片</label><input id="photo-file" type="file" accept="image/*">${btn('移除照片', 'photo-clear', '', 'small')}</div><div id="photo-controls" ${img ? '' : 'hidden'}><div class="photo-editor-preview" id="photo-frame"><img class="photo-preview" id="photo-preview" ${img ? 'src="' + E(img) + '"' : ''} alt="商品照片構圖預覽" draggable="false"></div>${field('圖片版型', `<select id="photo-layout">${opt('auto','自動滿寬（完整比例）')}${opt('cover','固定 4:3 滿版（可裁切）')}</select>`)}<label>構圖縮放 <output id="photo-scale-text">100%</output><input id="photo-scale" type="range" min="100" max="300" step="1"></label><div id="photo-position" class="photo-position"><label>左右位置<input id="photo-x" type="range" min="0" max="100" step="1"></label><label>上下位置<input id="photo-y" type="range" min="0" max="100" step="1"></label></div><button type="button" id="photo-reset" class="small">恢復自動滿寬</button><p class="muted photo-tip">預設依原始比例滿寬、不裁切。放大或採固定比例時，可調整構圖位置；不改變已儲存照片。</p></div></div>${field('備註', area('note', p.note), 'full')}</div>`,
     async (fd) => {
       let products = x.products,
         sku = val(fd, 'sku');
@@ -1318,6 +1425,7 @@ function productModal(id) {
         prices: Object.fromEntries(x.tiers.map((t, i) => [t, M.cents(val(fd, 'price' + i), true)])),
         stock: M.quantity(val(fd, 'stock'), true),
         image: img,
+        ...(img && !M.isDefaultPhotoFrame(frame) ? {photoFrame: {...frame}} : {}),
         note: val(fd, 'note'),
       };
       await commit((s, w) => {
@@ -1327,27 +1435,64 @@ function productModal(id) {
       });
     },
   );
-  let file = $('#photo-file');
+  const file = form.querySelector('#photo-file'),
+    preview = form.querySelector('#photo-preview'),
+    container = form.querySelector('#photo-frame'),
+    controls = form.querySelector('#photo-controls'),
+    clear = form.querySelector('[data-act="photo-clear"]'),
+    mode = form.querySelector('#photo-layout'),
+    scale = form.querySelector('#photo-scale'),
+    xPos = form.querySelector('#photo-x'),
+    yPos = form.querySelector('#photo-y'),
+    submit = form.querySelector('[type=submit]');
+  function updateFrame() {
+    controls.hidden = !img;
+    clear.disabled = !img && !submit.disabled;
+    mode.value = frame.mode;
+    scale.value = frame.zoom;
+    xPos.value = frame.x;
+    yPos.value = frame.y;
+    form.querySelector('#photo-scale-text').textContent = frame.zoom + '%';
+    container.className = 'photo-editor-preview photo-' + frame.mode;
+    container.style.cssText = photoStyle(frame);
+    form.querySelector('#photo-position').hidden = frame.mode === 'auto' && frame.zoom === 100;
+  }
+  function readFrame() {
+    frame = {mode:mode.value,zoom:Number(scale.value),x:Number(xPos.value),y:Number(yPos.value)};
+    updateFrame();
+  }
+  mode.onchange = readFrame;
+  for (const el of [scale,xPos,yPos]) el.oninput = readFrame;
+  form.querySelector('#photo-reset').onclick = () => { frame = M.defaultPhotoFrame(); updateFrame(); };
+  updateFrame();
   file.onchange = async () => {
+    if (!file.files[0]) return;
+    const ticket = ++photoTicket;
+    submit.disabled = true;
+    clear.disabled = false;
     try {
-      let b = form.querySelector('[type=submit]');
-      b.disabled = true;
-      let result = await S.photo(file.files[0]);
-      if (!form.isConnected) return;
+      const result = await S.photo(file.files[0]);
+      if (!form.isConnected || ticket !== photoTicket) return;
       img = result;
-      form.querySelector('#photo-preview').src = img;
-      form.querySelector('#photo-preview').hidden = false;
-      b.disabled = false;
+      frame = M.defaultPhotoFrame();
+      preview.src = img;
     } catch (e) {
-      err(e);
-      form.querySelector('[type=submit]').disabled = false;
+      if (form.isConnected && ticket === photoTicket) err(e);
+    } finally {
+      if (form.isConnected && ticket === photoTicket) {
+        submit.disabled = false;
+        updateFrame();
+      }
     }
   };
-  form.querySelector('[data-act="photo-clear"]').onclick = () => {
+  clear.onclick = () => {
+    ++photoTicket;
     img = '';
+    frame = M.defaultPhotoFrame();
     file.value = '';
-    $('#photo-preview').hidden = true;
-    $('#photo-preview').removeAttribute('src');
+    submit.disabled = false;
+    preview.removeAttribute('src');
+    updateFrame();
   };
 }
 function tierModal() {
@@ -2043,6 +2188,9 @@ async function runAction(a, id) {
       break;
     case 'product-edit':
       productModal(id);
+      break;
+    case 'photo-view':
+      photoViewer(id);
       break;
     case 'tier-edit':
       tierModal();

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="UTF-8"><title>ROBBIT ENTERPRISE V2.3.0｜操作手冊</title>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><title>ROBBIT ENTERPRISE V2.4.0｜操作手冊</title>
 <style>
 @page{size:210mm 297mm;margin:0}*{box-sizing:border-box}
 :root{--pine:#194836;--ink:#19392d;--muted:#536b60;--tan:#ae5b2a;--line:#d7e0d9}
@@ -51,15 +51,19 @@ hr{border:none;border-top:1px solid var(--line);margin:21px 0}
 .formula{font-weight:700;padding:12px 16px;border-radius:9px;background:#e8f0e6;color:#23553d;line-height:1.8}
 .checklist td:first-child{white-space:normal;width:130px}.checklist td{padding:13px 12px;font-size:15px}
 #p19 code{white-space:nowrap}#p19 .checklist td{padding:9px 12px}#p4 h2{margin:12px 0 6px}#p4 .flow{margin:12px 0}#p4 aside{margin-top:10px}#p11 main>figure img{max-width:100%;max-height:365px;object-fit:contain;background:#f5f6f0}#p16 main>figure{width:628px;margin:0 auto 14px}
-.cover .screen{width:79%;margin:0 auto}.toc a{padding:7px 0}.toc{margin-top:19px}
+.cover .screen{width:74%;margin:0 auto}.toc a{padding:6px 0}.toc{margin-top:19px}
 #p21 td:first-child{white-space:normal;width:163px}
 #p23 h2,#p26 h2{margin-top:15px}
 #p23 .split h2{margin-top:0}
 #p24 .split{margin-bottom:15px}
 #p28 figure{width:85%;margin:0 auto 9px}#p28 .lead{margin-bottom:10px}#p28 h2{margin:10px 0 5px}#p28 table{margin:6px 0}#p28 td,#p28 th{padding:6px 10px}#p28 aside{margin-top:8px;padding:10px 13px}#p28 p{margin:4px 0 7px}
+#p29 .lead,#p30 .lead{margin-bottom:12px}
+#p29 li{margin-bottom:8px}#p29 aside,#p30 aside{margin-top:9px}
+#p30 .split.phone{grid-template-columns:220px 1fr;gap:24px}
+#p30 td,#p30 th{padding:7px 10px}#p30 table{margin:8px 0}
 </style></head><body>
 <section class="cover" data-ch="USER MANUAL"><main>
-<div class="cover-b"><div><span>ROBBIT ENTERPRISE　 /　 V2.3.0</span><h1>營運管理操作手冊</h1><p>管理者與帳號　／　營運收支　／　整本保存</p></div><img src="shot:logo"></div>
+<div class="cover-b"><div><span>ROBBIT ENTERPRISE　 /　 V2.4.0</span><h1>營運管理操作手冊</h1><p>管理者與帳號　／　營運收支　／　整本保存</p></div><img src="shot:logo"></div>
 <img class="screen" src="shot:dashboard">
 <div class="toc">
 <a href="#p2"><span>02</span>首次設定與上線</a><a href="#p4"><span>04</span>日後進版與 Actions</a>
@@ -70,7 +74,7 @@ hr{border:none;border-top:1px solid var(--line);margin:21px 0}
 <a href="#p21"><span>21</span>開放註冊與寄信設定</a><a href="#p22"><span>22</span>申請共同管理者</a>
 <a href="#p23"><span>23</span>核准、拒絕與停用</a><a href="#p24"><span>24</span>忘記密碼與重設</a>
 <a href="#p25"><span>25</span>修改密碼與維持登入</a><a href="#p26"><span>26</span>整本保存至雲端或本機</a>
-<a href="#p27"><span>27</span>登記實際支出</a><a href="#p28"><span>28</span>訂單運費與收支</a>
+<a href="#p27"><span>27</span>登記實際支出</a><a href="#p28"><span>28</span>訂單運費與收支</a><a href="#p29"><span>29</span>商品照片與構圖</a><a href="#p30"><span>30</span>大圖檢視及縮放</a>
 </div>
 </main></section>
 <section data-ch="首次設定　/　01"><main>
@@ -112,7 +116,7 @@ supabase.com:5432/postgres?sslmode=require</pre>
 <p class="lead">適用於已有 main 與 origin 的 ROBBIT 工作目錄。新電腦先安裝 Git for Windows、Python 3.10 以上，並完成 GitHub 寫入驗證。</p>
 <ol><li>先下載最新帳本備份。將新版 ZIP 完整解壓到 Git 目錄外的新資料夾。雙擊解壓後的 <b>update.bat</b>。</li>
 <li>預設路徑正確就按 Enter，或貼入包含 .git 的工作目錄。確認畫面上的擁有者、儲存庫與 main 分支，再輸入 <b>Y</b> 並按 Enter。</li></ol>
-<pre><span class="dim">ROBBIT ENTERPRISE V2.3.0 - GitHub update</span>
+<pre><span class="dim">ROBBIT ENTERPRISE V2.4.0 - GitHub update</span>
 Git working directory
 [<b>D:\_GitHub_Owner_WorkSpace\_ROBBIT-ENTERPRISE_Github</b>]:
 <span class="dim">Origin: tschiyu/ROBBIT-ENTERPRISE
@@ -123,7 +127,7 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <div class="flow"><div><b>檢查與同步</b>驗證 ZIP、版本與手冊<br>僅允許快轉 main</div><div><b>更新檔案</b>複製發行清單<br>移除已淘汰追蹤檔</div><div><b>提交與推送</b>一般 commit、push<br>核對遠端提交編號</div></div>
 <h2>如何判斷網站已更新</h2>
 <p>Push 成功後，開啟 Actions → ROBBIT Enterprise，確認同一個 commit 的下列三個工作都成功。已登入 GitHub CLI 的電腦會自動追蹤工作，其他 Windows 電腦會嘗試開啟 Actions 網頁。</p>
-<div class="flow"><div><b>Test and package</b>程式、資料庫、瀏覽器測試和完整 ZIP</div><div><b>Prepare Pages<br>and migrate</b>檢查公開檔案、套用新 SQL、驗證 API</div><div><b>Deploy Pages</b>開啟輸出的網址，確認顯示 V2.3.0</div></div>
+<div class="flow"><div><b>Test and package</b>程式、資料庫、瀏覽器測試和完整 ZIP</div><div><b>Prepare Pages<br>and migrate</b>檢查公開檔案、套用新 SQL、驗證 API</div><div><b>Deploy Pages</b>開啟輸出的網址，確認顯示 V2.4.0</div></div>
 <aside>本版的測試環境指定為 Ubuntu 24.04。Push 成功後，仍要等 Deploy Pages 通過才算上線。若安裝 Chromium 失敗，請看第 19 頁。日常進版無須手動執行 SQL。</aside>
 </main></section>
 <section data-ch="管理者　/　登入"><main>
@@ -168,12 +172,12 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <section data-ch="日常操作　/　商品"><main>
 <h1>設定售價與可供數量</h1>
 <p class="lead">在「商品」搜尋名稱、規格或 SKU。按「新增商品」，或在商品卡按「編輯」。</p>
-<div class="split wide"><figure><img src="shot:product"><figcaption>圖 05　商品編輯畫面。只需設定各類別售價與庫存。</figcaption></figure>
+<div class="split wide"><figure><img src="shot:product"><figcaption>圖 05　商品編輯畫面。可設定售價、庫存與照片。</figcaption></figure>
 <div><h2>品項與價格</h2><p>商品名稱必填。SKU 可留空，填寫時同一週期不可重複。規格可填 300g、1 組等。</p>
 <p>「價格類別」每行增加一個名稱。保留既有項目，最多 20 類。空白售價需在開單時補填。</p>
 <h2>進貨與其他支出</h2><p>商品卡保留所有類別售價。實際進貨、包裝等付款在「財務 → 新增支出」登記。既有訂單保留當時的成交價格。</p>
 <h2>庫存與照片</h2><p>總可供數量留空表示不追蹤。填 48 且有效訂單售出 12 件，剩餘 36 件。超量預購會要求確認。</p>
-<p>可從相簿選照片，原圖不超過 30 MB，最長邊縮至 720 px。若無法解碼，請使用 JPEG 或 PNG。</p></div></div>
+<p>可從相簿選照片，原檔不超過 30 MB，新照片最長邊不超過 1,200 px。預設依完整比例滿寬。圖解構圖與放大方式詳見第 29、30 頁。</p></div></div>
 <aside>商品已被歷史訂單使用時不能刪除。勿把進貨價與私人資訊填在客戶能看到的品名或規格。</aside>
 </main></section>
 <section data-ch="日常操作　/　開單"><main>
@@ -294,7 +298,7 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <p class="lead">建議用兩個瀏覽器視窗，管理者使用原視窗，客戶使用無痕視窗。測試時請使用虛構名稱及金額。</p>
 <div class="flow"><div><b>管理者</b>建立兩位測試客戶<br>分別新增訂單</div><div><b>客戶 A</b>驗證對帳單<br>核對收款變化</div><div><b>管理者</b>撤銷與重新查詢<br>核對備份後再使用</div></div>
 <table class="checklist"><tr><th>檢查項目</th><th>預期結果</th></tr>
-<tr><td>01　版本</td><td>正式站登入後可見 V2.3.0。右上角「?」可開啟同版手冊。</td></tr>
+<tr><td>01　版本</td><td>正式站登入後可見 V2.4.0。右上角「?」可開啟同版手冊。</td></tr>
 <tr><td>02　隔離</td><td>用獨立的正式測試週期建立 A 與 B。兩筆訂單使用不同商品和金額。只替 A 建立分享。勿用內建示範週期測試外部分享。</td></tr>
 <tr><td>03　權限</td><td>無痕視窗打開 A 連結。錯誤碼不顯示資料，正確碼只顯示 A 的有效訂單。沒有 B、內部支出、聯絡資料、內部備註與修改按鈕。</td></tr>
 <tr><td>04　收款</td><td>管理者為 A 登記部分收款。客戶按「重新整理」後，看見新增還款，未付金額等額下降。B 的款項維持不變。</td></tr>
@@ -403,7 +407,7 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <ol><li>選日期和類別，例如商品進貨、出貨運費或包裝耗材。</li><li>填支出名稱及正數金額。需要時加備註，再按「儲存」。</li><li>在支出明細核對。手動登記項目可編輯或刪除；訂單運費可點「查看訂單」修改原單。</li></ol></div></div>
 <h2>核對支出，避免重複計入</h2>
 <div class="split"><figure><img src="shot:finance-mobile-metrics"><figcaption>圖 28　手機版會立即顯示收入、總支出與結餘。</figcaption></figure><div><p>若銷售收入 28,400 元，登記進貨 18,000 元，有效訂單兩種運費支出合計 400 元，總支出為 18,400 元，收支結餘為 10,000 元。</p><p>兩種訂單運費都會自動列支，勿另登同筆支出。取消後如已付款且無法取回，請另登支出。</p></div></div>
-<aside>既有帳本可直接沿用。V2.3.0 不再用歷史商品單件成本或訂單成交成本計算損益。原始相容欄位仍保留。若先前有實際進貨支出尚未登記，核對憑證再新增，請勿將已登記的支出重複計入。</aside>
+<aside>既有帳本可直接沿用。系統不使用歷史商品單件成本或訂單成交成本計算損益。原始相容欄位仍保留。若先前有實際進貨支出尚未登記，核對憑證再新增，請勿將已登記的支出重複計入。</aside>
 </main></section>
 
 <section data-ch="管理者　/　訂單運費"><main>
@@ -422,13 +426,35 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <aside>客戶只看到自己的應付運費與帳款。取消後若已支付且無法取回，另登實際支出。舊帳若重複手動登記，先備份核對再清理。</aside>
 </main></section>
 
+<section data-ch="管理者　/　商品照片"><main>
+<h1>商品照片自動滿寬與構圖</h1>
+<p class="lead">現有及新增的商品照片預設依原始長寬比顯示，填滿卡片寬度，完整保留畫面。卡片照片的高度會隨比例自動調整。</p>
+<figure style="width:70%;margin:0 auto 10px"><img src="shot:products"><figcaption>圖 31　橫式照片依自己的長寬比填滿卡片，照片右下角新增放大圖示。</figcaption></figure>
+<div class="split"><figure><img src="shot:photo-editor"><figcaption>圖 32　固定 4:3 滿版搭配 150% 縮放。預覽可核對裁切的構圖。</figcaption></figure>
+<div><h2>調整商品卡片照片</h2>
+<ol><li>在商品卡按「編輯」，找到商品照片區。可選原圖或上傳新照片。</li><li>圖片版型採「自動滿寬（完整比例）」；若希望固定框高，改選「固定 4:3 滿版（可裁切）」。</li><li>拖曳構圖縮放滑桿（100–300%），並以左右、上下位置調整焦點。</li><li>按「儲存」套用；若要恢復完整照片，按「恢復自動滿寬」再儲存。</li></ol></div></div>
+<aside>構圖只影響卡片呈現，不會裁掉已儲存照片。相同帳本的其他管理者重新整理後也可見新構圖。舊照片不重新壓縮，新上傳照片最大邊長為 1,200 px，仍會依大小自動壓縮。</aside>
+</main></section>
+
+<section data-ch="管理者　/　照片檢視"><main>
+<h1>點開照片，放大查看細節</h1>
+<p class="lead">在商品卡片點擊照片或右下角放大圖示。即使卡片使用固定比例或構圖縮放，大圖仍會在 100% 時呈現整張已儲存照片。</p>
+<div class="split phone"><figure><img src="shot:photo-mobile"><figcaption>圖 33　手機：放大至 125%，可雙指縮放與拖曳。</figcaption></figure><figure><img src="shot:photo-view"><figcaption>圖 34　電腦：100% 完整圖片、縮放控制及重設。</figcaption></figure></div>
+<h2>操作方式</h2>
+<table><tr><th>操作</th><th>手機與電腦</th></tr>
+<tr><td>放大／縮小</td><td>按 ＋／− 或使用滑桿，100–400%。手機可雙指縮放；電腦可在圖片上滾動滑鼠滾輪。</td></tr>
+<tr><td>移動查看</td><td>放大後拖曳圖片；電腦可聚焦圖片後使用方向鍵。</td></tr>
+<tr><td>恢復完整照片</td><td>按「完整圖片」，重設為 100%。按「關閉」回到商品卡片。</td></tr></table>
+<aside class="ok">檢視縮放不會儲存或更動商品構圖。若希望商品卡本身放大，請用前頁「編輯商品」操作。舊照片像素不足時，放大可能模糊；可重新上傳原本較高解析度的圖片。</aside>
+</main></section>
+
 <script>
 const pages=[...document.querySelectorAll('section')];
 pages.forEach((p,i)=>{
  const num=String(i+1).padStart(2,'0');
  p.id='p'+(i+1);
  p.insertAdjacentHTML('afterbegin',`<header><b>ROBBIT ENTERPRISE</b><span>${p.dataset.ch}</span></header>`);
- p.insertAdjacentHTML('beforeend',`<footer><a href="#p1">ROBBIT　 /　 V2.3.0　　返回目錄</a><strong>${num}　 /　 ${pages.length}</strong></footer>`);
+ p.insertAdjacentHTML('beforeend',`<footer><a href="#p1">ROBBIT　 /　 V2.4.0　　返回目錄</a><strong>${num}　 /　 ${pages.length}</strong></footer>`);
 });
 </script>
 </body></html>

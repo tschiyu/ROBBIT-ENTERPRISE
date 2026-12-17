@@ -173,6 +173,8 @@ def endpoint(db, calls, auth):
                     '"cost"',
                     '"tier"',
                     "shippingCost",
+                    "photoFrame",
+                    '"image"',
                     '"expenses"',
                     '"totalExpense"',
                     '"cashBalance"',
@@ -326,12 +328,37 @@ def exercise(db, browser, url, out):
     expect(admin.locator("#content")).not_to_contain_text("成本")
     expect(admin.locator("#content")).not_to_contain_text("價差")
     shot("products", admin)
-    admin.locator(".product").filter(has_text="古早味花生糖").locator(
-        "[data-act=product-edit]"
-    ).click()
-    width(admin, 1370, 1320)
+    candy=admin.locator(".product").filter(has_text="古早味花生糖")
+    expect(candy.locator(".photo")).to_have_class("photo has-image photo-auto")
+    candy.locator("[data-act=product-edit]").click()
+    width(admin, 1370, 1550)
     assert not admin.locator("[name=cost],[name=pack]").count()
     shot("product", admin, "dialog")
+    admin.locator("#photo-layout").select_option("cover")
+    admin.locator("#photo-scale").press("Home")
+    for _ in range(50): admin.locator("#photo-scale").press("ArrowRight")
+    expect(admin.locator("#photo-scale-text")).to_have_text("150%")
+    shot("photo-editor", admin, ".photo-editor")
+    button(admin.locator("dialog"), "儲存").click()
+    expect(admin.locator("dialog")).not_to_be_visible()
+    live=call(db,"rb_open")["state"]["cycles"][0]["products"][0]
+    assert live["image"]==sample_cycle["products"][0]["image"]
+    assert live["photoFrame"]=={"mode":"cover","zoom":150,"x":50,"y":50}
+    expect(candy.locator(".photo")).to_have_class("photo has-image photo-cover")
+    width(admin, 1370, 910)
+    candy.locator("[data-act=photo-view]").click()
+    expect(admin.locator("#photo-view-percent")).to_have_text("100%")
+    shot("photo-view",admin,"dialog")
+    admin.locator("#photo-view-zoom").press("End")
+    expect(admin.locator("#photo-view-percent")).to_have_text("400%")
+    admin.locator("#photo-view-reset").click()
+    expect(admin.locator("#photo-view-percent")).to_have_text("100%")
+    close(admin)
+    width(admin, 390, 844)
+    candy.locator("[data-act=photo-view]").click()
+    admin.locator("#photo-plus").click()
+    expect(admin.locator("#photo-view-percent")).to_have_text("125%")
+    shot("photo-mobile",admin,"dialog")
     close(admin)
     width(admin, 1370, 910)
     nav("訂單")
@@ -482,7 +509,7 @@ def exercise(db, browser, url, out):
     close(admin)
     nav("總覽")
     button(admin, "重新整理").click()
-    expect(admin.locator(".side-foot")).to_contain_text("雲端帳本 · 4")
+    expect(admin.locator(".side-foot")).to_contain_text("雲端帳本 · "+str(fresh["meta"]["revision"]+1))
     # New team flow. Auth and inbox are simulated, all business decisions use real PostgreSQL.
     applicant = new()
     applicant.goto(url)

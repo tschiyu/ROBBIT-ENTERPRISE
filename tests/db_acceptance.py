@@ -8,6 +8,7 @@ import json
 def run(db):
     book = sample()
     c = book["cycles"][0]
+    c["products"][0]["photoFrame"]={"mode":"cover","zoom":175,"x":30,"y":70}
     a, b = c["customers"][:2]
     b["name"] = a["name"]
     a["phone"] = "SECRET PHONE"
@@ -66,6 +67,7 @@ def run(db):
         {"p_id": db(f"select id from public.robbit_backups where user_id='{OTHER}'")},
     )
     assert save(0)["revision"] == 1
+    assert call(db,"rb_open")["state"]==book
     save(0, fail="REVISION_CONFLICT")
     invalid = deepcopy(book)
     invalid["cycles"][0]["customers"].append(a)
@@ -91,6 +93,8 @@ def run(db):
             "tier",
             "phone",
             "customerId",
+            "photoFrame",
+            "'image'",
         )
     )
     order = one["orders"][0]

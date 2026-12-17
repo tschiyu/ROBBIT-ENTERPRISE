@@ -63,3 +63,11 @@ test('overview, catalog, finance exclude unit cost, margin and missing-cost task
   for (const term of ['收支結餘', '總支出', '實收扣支出', '支出明細', '商品進貨', '查看訂單'])
     assert.ok(html.includes(term), term);
 });
+
+test('catalog offers full-width photo viewing including archived cycles', () => {
+  const html=evalPage('products',true,true);
+  assert.match(html,/class="photo has-image photo-auto"/);
+  assert.match(html,/data-act="photo-view"/);
+  assert.match(html,/aria-label="放大查看/);
+  assert.doesNotMatch(html,/data-act="product-edit"/);
+});
