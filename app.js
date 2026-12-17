@@ -1,3 +1,5 @@
+import * as Device from './session.js';
+import * as A from './accounts.js';
 import * as M from './model.js';
 import * as S from './storage.js';
 import { Cloud, credentials, proof } from './cloud.js';
@@ -70,6 +72,8 @@ const pages = [
   ['settings', 'settings', '備份'],
 ];
 const glyphs = {
+  shield: '<path d="M12 3 4 6v5c0 5 3 8 8 10 5-2 8-5 8-10V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+  save: '<path d="M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 3v6h9V3M7 21v-8h10v8M13 6h.01"/>',
   home: '<path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/>',
   box: '<path d="m12 3 9 5-9 5-9-5 9-5ZM3 8v9l9 5 9-5V8M12 13v9"/>',
   cart: '<path d="M3 4h2l2 12h11l3-8H6M9 21h.01M18 21h.01"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/>',
@@ -96,18 +100,18 @@ const c = () => state.cycles.find((x) => x.id === state.active);
 const find = (arr, id) => arr.find((x) => x.id === id);
 const help = `<a class="help" aria-label="操作手冊" title="開啟操作手冊 PDF" target="_blank" rel="noopener noreferrer" href="./UserManual.pdf">?</a>`;
 let links = [],
-  idleTimer,
   legacyAvailable = false;
-const stamp = (s) => new Date(s).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
+const stamp = (s) =>
+  new Date(s).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
 const linkFor = (cycleId, customerId) =>
   links.find(
-    (r) => r.cycleId === cycleId && r.customerId === customerId && Date.parse(r.expiresAt) > Date.now(),
+    (r) =>
+      r.cycleId === cycleId && r.customerId === customerId && Date.parse(r.expiresAt) > Date.now(),
   );
-function userActivity() {
-  clearTimeout(idleTimer);
-  if (cloud) idleTimer = setTimeout(() => signOut('閒置已逾 30 分鐘，請重新登入。'), 30 * 60000);
-}
-function signOut(message = '已登出。') {
+function signOut(message = '已登出。', good = false) {
+  clearInterval(accessTimer);
+  roster = null;
+  rosterVersion++;
   const old = cloud;
   cloud = null;
   cloudUser = '';
@@ -115,10 +119,10 @@ function signOut(message = '已登出。') {
   links = [];
   legacyAvailable = false;
   if (old) {
+    Device.forget(old);
     old.onExpired = null;
     old.logout();
   }
-  clearTimeout(idleTimer);
   clearTimeout(toastTimer);
   $('#toast').style.display = 'none';
   activeModal++;
@@ -130,69 +134,381 @@ function signOut(message = '已登出。') {
   query = '';
   orderFilter = shippingFilter = productFilter = 'all';
   dateFrom = dateTo = '';
-  loginScreen(message);
+  loginScreen(message, 'login', '', good);
 }
-function loginScreen(message = '') {
+let resetClient = null,
+  resetTimer,
+  accessTimer;
+function endReset() {
+  clearTimeout(resetTimer);
+  const old = resetClient;
+  resetClient = null;
+  old?.logout();
+}
+const isManager = (cl) => ['manager', 'owner'].includes(cl?.role);
+const roleName = () => (cloud?.role === 'owner' ? '主管理者' : '共同管理者');
+const passInput = (name, label, autofill = 'new-password') =>
+  field(label, textInput(name, '', 'password', `autocomplete="${autofill}" required`));
+const newFields = () =>
+  passInput('password', '新密碼') +
+  passInput('again', '確認新密碼') +
+  '<small class="password-rule">至少 10 個字元，最多 72 個 UTF-8 位元組。</small>';
+const authJump = (label, view) => `<button type="button" data-view="${view}">${label}</button>`;
+function loginScreen(message = '', view = 'login', email = '', good = false) {
+  if (view !== 'reset') endReset();
+  const flows = {
+    login: [
+      '管理者登入',
+      '登入後會保留這台裝置的登入狀態。共用裝置用完請按「登出」。',
+      '登入管理後台',
+    ],
+    register: [
+      '申請共同管理者',
+      '驗證信箱後，現任管理者會在 App 收到申請。核准後即可登入。',
+      '註冊並寄送驗證信',
+    ],
+    forgot: [
+      '忘記密碼',
+      '輸入註冊信箱。請在這台裝置的同一個瀏覽器開啟最新的重設連結。',
+      '寄送重設連結',
+    ],
+    resend: ['重寄驗證信', '適用於已註冊、尚未完成信箱驗證的申請人。', '重寄驗證信'],
+    reset: ['設定新密碼', '更新後請用新密碼登入。重設密碼不會改變管理權限。', '更新密碼'],
+  };
+  const [title, sub, submit] = flows[view];
+  const address = field(
+    '電子郵件',
+    textInput(
+      'email',
+      email,
+      'email',
+      'required maxlength="254" autocomplete="username" autocapitalize="none" placeholder="name@example.com"',
+    ),
+  );
+  const form = `<form id="login-form">
+    ${view === 'register' ? field('姓名', textInput('displayName', '', 'text', 'required maxlength="40" autocomplete="name" placeholder="供管理者核對身分"')) : ''}
+    ${view === 'reset' ? `<strong>${E(resetClient?.session?.email)}</strong>` : address}
+    ${view === 'login' ? passInput('password', '密碼', 'current-password') : ['register', 'reset'].includes(view) ? newFields() : ''}
+    <button class="primary" type="submit">${submit} ${icon('arrow')}</button></form>`;
   app.innerHTML = `<div class="auth-top"><strong>ROBBIT <span>ENTERPRISE</span></strong>${help}</div>
-  <main class="login-layout"><section class="login-art">
+  <main class="login-layout auth-${view}"><section class="login-art">
   <div class="kicker">ROBBIT　/　ENTERPRISE</div><img src="assets/logo.webp" alt="ROBBIT">
   <h2>從接單到收款</h2><p>管理預購、商品與客戶帳款</p></section>
-  <section class="login-body"><div class="kicker">OWNER ACCESS　 /　 V${M.VERSION}</div>
-  <h1>管理者登入</h1><p>使用指定的管理者帳號開啟雲端帳本。</p>
+  <section class="login-body"><div class="kicker">TEAM ACCESS　 /　 V${M.VERSION}</div>
+  <h1>${title}</h1><p>${sub}</p>
+  ${config ? form : ''}
+  <div role="status" aria-live="polite" id="login-info" class="${good ? 'positive' : ''}">${E(config ? message : '本站尚未完成雲端部署。請依操作手冊設定 GitHub Actions。')}</div>
   ${
     config
-      ? `<form id="login-form">
-  ${field('電子郵件', textInput('email', '', 'email', 'autocomplete="username" required placeholder="name@example.com"'))}
-  ${field('密碼', textInput('password', '', 'password', 'autocomplete="current-password" required placeholder="輸入密碼"'))}
-  <button class="primary" type="submit">登入管理後台 ${icon('arrow')}</button></form>`
+      ? `<div class="auth-links">${view === 'login' ? authJump('申請共同管理者', 'register') + authJump('忘記密碼？', 'forgot') : authJump('返回登入', 'login')}
+  ${['register', 'login'].includes(view) ? authJump('重寄驗證信', 'resend') : ''}</div>`
       : ''
   }
-  <div role="alert" id="login-info">${E(config ? message : '本站尚未完成雲端部署。請依操作手冊設定 GitHub Actions。')}</div>
   <p class="login-hint">客戶查帳請使用店家提供的專屬連結與查閱碼。</p></section></main>`;
-  const form = $('#login-form');
-  if (form)
-    form.onsubmit = async (e) => {
-      e.preventDefault();
-      const submit = form.querySelector('button');
-      if (submit.disabled) return;
-      submit.disabled = true;
-      $('#login-info').textContent = '正在驗證帳號…';
-      let cl;
-      try {
-        cl = new Cloud(config.url, config.key);
-        const book = await cl.login(form.elements.email.value.trim(), form.elements.password.value);
-        const rows = await cl.list();
-        if (!form.isConnected) {
-          cl.logout();
-          return;
-        }
-        M.validate(book.state);
-        try {
-          legacyAvailable = (await S.load()).state.cycles.some((w) => !w.demo);
-        } catch {}
-        if (!form.isConnected) {
-          cl.logout();
-          return;
-        }
-        cloud = cl;
-        cloud.onExpired = () => signOut('登入已失效，請重新登入。');
-        cloudUser = cl.session.email;
-        cloudRows = rows;
-        links = book.links;
-        state = book.state;
-        meta = book.meta;
-        if (!state.active && state.cycles.length) state.active = state.cycles[0].id;
-        userActivity();
-        go('home');
-      } catch (e) {
-        cl?.logout();
-        if (form.isConnected) {
-          form.elements.password.value = '';
-          $('#login-info').textContent = e.message;
-          submit.disabled = false;
-        }
-      }
+  const f = $('#login-form');
+  if (!f) return;
+  window.scrollTo(0, 0);
+  for (const b of app.querySelectorAll('[data-view]'))
+    b.onclick = () => {
+      if (!f.dataset.busy) loginScreen('', b.dataset.view, f.elements.email?.value.trim() || '');
     };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    if (f.dataset.busy) return;
+    const info = $('#login-info'),
+      buttons = app.querySelectorAll('.login-body button');
+    const fd = new FormData(f),
+      address = val(fd, 'email');
+    f.dataset.busy = '1';
+    for (const button of buttons) button.disabled = true;
+    info.className = '';
+    info.textContent = '處理中…';
+    let cl;
+    try {
+      cl = view === 'reset' ? resetClient : new Cloud(config.url, config.key);
+      if (view === 'login') {
+        const book = await cl.login(address, fd.get('password'));
+        await enterBook(cl, book, false, () => f.isConnected);
+        return;
+      }
+      let notice;
+      if (view === 'register') {
+        await A.register(
+          cl,
+          address,
+          A.validatePassword(fd.get('password'), fd.get('again')),
+          val(fd, 'displayName'),
+        );
+        notice =
+          '若此信箱可註冊，請到信箱完成驗證，再等候管理者核准。已有帳號請直接登入或使用「忘記密碼」。';
+      } else if (view === 'resend') {
+        await A.resend(cl, address);
+        notice = '若帳號尚待驗證，請至信箱查看最新的驗證信。';
+      } else if (view === 'forgot') {
+        await A.recover(cl, address);
+        notice = '若此信箱已註冊，將收到重設連結。請在本瀏覽器開啟最新一封信，並檢查垃圾郵件。';
+      } else {
+        notice = await A.finishPassword(
+          cl,
+          A.validatePassword(fd.get('password'), fd.get('again')),
+        );
+      }
+      if (f.isConnected) loginScreen(notice, 'login', address, true);
+    } catch (e) {
+      if (view === 'login') {
+        Device.forget(cl);
+        cl?.logout();
+      }
+      if (f.isConnected) {
+        for (const el of f.querySelectorAll('input[type=password]')) el.value = '';
+        info.textContent = e.message;
+      }
+    } finally {
+      delete f.dataset.busy;
+      for (const button of buttons) button.disabled = false;
+    }
+  };
+}
+
+let waitingForCloud = false;
+async function enterBook(cl, book, restore = false, guard = () => true) {
+  const rows = await cl.list();
+  M.validate(book.state);
+  let legacy = false;
+  try {
+    legacy = (await S.load()).state.cycles.some((w) => !w.demo);
+  } catch {}
+  if (!guard() || !Device.current(cl))
+    throw Object.assign(Error('登入狀態已變更。'), { expired: true });
+  const kept = restore || (await Device.remember(cl));
+  if (!guard() || !Device.current(cl)) {
+    Device.forget(cl);
+    throw Object.assign(Error('登入狀態已變更。'), { expired: true });
+  }
+  legacyAvailable = legacy;
+  cloud = cl;
+  cl.onExpired = (why) => {
+    if (cloud === cl) signOut(why || '登入已失效，請重新登入。');
+  };
+  cloudUser = cl.session.email;
+  cloudRows = rows;
+  links = book.links;
+  state = book.state;
+  meta = book.meta;
+  if (!state.active && state.cycles.length) state.active = state.cycles[0].id;
+  clearInterval(accessTimer);
+  accessTimer = setInterval(checkAccess, 60000);
+  go('home');
+  if (!kept) notify('瀏覽器無法保留登入。請允許網站儲存資料，並使用一般瀏覽模式。');
+}
+async function reopen() {
+  if (!config || cloud || resetClient) return;
+  const cl = new Cloud(config.url, config.key);
+  const tag = Device.deviceTag(cl);
+  waitingForCloud = false;
+  if (!tag) return loginScreen();
+  app.innerHTML = '<div class="loading" role="status">正在確認管理權限並讀取帳本…</div>';
+  const screen = app.firstElementChild;
+  try {
+    const book = await Device.resume(cl, tag);
+    await enterBook(cl, book, true, () => screen.isConnected);
+  } catch (e) {
+    if (!screen.isConnected) return;
+    if (e.expired || !Device.current(cl)) {
+      Device.forget(cl, tag);
+      return loginScreen(e.message);
+    }
+    waitingForCloud = true;
+    app.innerHTML = `<div class="auth-top"><strong>ROBBIT <span>ENTERPRISE</span></strong>${help}</div><section class="panel reconnect">
+    <h1>暫時無法讀取雲端帳本</h1><p>已保留這台裝置的登入。請確認連線後再試，無須重新輸入密碼。</p>
+    <div class="actions"><button id="reconnect" class="primary">重新連線</button><button id="leave">登出</button></div></section>`;
+    $('#reconnect').onclick = reopen;
+    $('#leave').onclick = () => {
+      waitingForCloud = false;
+      Device.forget(cl, tag);
+      cl.logout();
+      loginScreen('已登出。', 'login', '', true);
+    };
+  }
+}
+function syncDevice() {
+  if (cloud && !Device.current(cloud)) signOut('這台裝置已登出或切換帳號。');
+  else if (waitingForCloud && config && !Device.deviceTag(new Cloud(config.url, config.key))) {
+    waitingForCloud = false;
+    loginScreen('這台裝置已登出。');
+  }
+}
+
+async function startAccount() {
+  if (!config) return loginScreen();
+  let cl;
+  try {
+    cl = new Cloud(config.url, config.key);
+    const flow = await A.handleReturn(cl);
+    if (flow === 'reset') {
+      resetClient = cl;
+      resetTimer = setTimeout(() => {
+        if (resetClient === cl) loginScreen('重設頁面已逾時，請重新申請。', 'forgot');
+      }, 10 * 60000);
+      loginScreen('', 'reset');
+    } else if (flow === 'verified')
+      loginScreen('信箱已驗證。新申請須由管理者核准後才能登入。', 'login', '', true);
+    else await reopen();
+  } catch (e) {
+    cl?.logout();
+    loginScreen(e.message);
+  }
+}
+
+async function checkAccess() {
+  syncDevice();
+  const cl = cloud;
+  if (!cl || document.hidden || !navigator.onLine) return;
+  try {
+    const { role } = await cl.rpc('rb_access');
+    if (cl === cloud && role !== cl.role) signOut('管理權限已變更，請聯絡主管理者或重新登入。');
+  } catch {
+    // An HTTP permission denial is handled by onExpired. A transport error is retried.
+  }
+}
+let roster = null,
+  rosterVersion = 0;
+const teamPages = () => (cloud ? [...pages, ['team', 'shield', '管理者']] : pages);
+const reviewActions = { approve: '核准', reject: '拒絕', revoke: '停用', restore: '恢復權限' };
+function team() {
+  const owner = cloud.role === 'owner';
+  const head = heading(
+    '管理者與帳號',
+    '共同管理者能查看成本、編輯訂單、還原帳本及審核新申請。',
+    btn('更新名單', 'team-refresh'),
+  );
+  const self = `<section class="panel account-card"><div class="account-summary"><span class="account-symbol">${icon('shield')}</span><div><div class="kicker">我的帳號　·　${roleName()}</div><strong>${E(cloudUser)}</strong></div></div>
+      <div class="actions">${btn('修改密碼', 'change-password')}${btn('登出', 'cloud-logout', '', 'ghost')}</div></section>`;
+  if (!roster)
+    return (
+      head +
+      self +
+      '<div class="panel" role="status" id="team-loading">正在讀取申請與成員名單…</div>'
+    );
+  const entry = (m) => {
+    const action = (key, cl = '') =>
+      btn(reviewActions[key], 'team-' + key, m.request, 'small ' + cl);
+    const labels = {
+      approved: '共同管理者',
+      rejected: '未通過',
+      revoked: '已停用',
+      pending: '待審核',
+    };
+    const title = m.state === 'pending' ? '申請' : '審核';
+    const audit = title + '於 ' + stamp(m.decidedAt || m.requestedAt);
+    let actions = '';
+    if (m.state === 'pending')
+      actions = action('reject', 'danger') + (m.valid ? action('approve', 'primary') : '');
+    else if (owner && m.state === 'approved') actions = action('revoke', 'danger');
+    else if (owner && m.valid) actions = action('restore');
+    return `<div class="team-row" data-member="${E(m.request)}">
+      <div class="team-who"><div><strong dir="auto">${E(m.name)}</strong> ${badge(m.valid ? labels[m.state] : '請核對身分', m.valid && m.state === 'approved' ? '' : 'warn')}${m.self ? '　（你）' : ''}</div>
+      <bdi>${E(m.email)}</bdi><small>${E(audit)}${m.reviewer ? '　·　' + E(m.reviewer) : ''}</small></div>
+      <div class="actions">${m.self ? '' : actions}</div></div>`;
+  };
+  const rows = roster.members;
+  const pending = rows.filter((m) => m.state === 'pending'),
+    active = rows.filter((m) => m.state === 'approved'),
+    closed = rows.filter((m) => ['revoked', 'rejected'].includes(m.state));
+  return (
+    head +
+    self +
+    `<section class="panel team-panel"><div class="panel-top"><h2>待審核 ${badge(String(pending.length), 'warn')}</h2><span class="muted">僅列出已驗證信箱的申請</span></div>
+    ${pending.length ? '<p class="review-note">請透過其他管道核對完整信箱。姓名由申請人填寫，核准後會開放整本帳務。</p>' + pending.map(entry).join('') : '<p class="muted">目前沒有待審核申請。</p>'}</section>
+    <section class="panel team-panel"><div class="panel-top"><h2>管理成員 ${badge(String(active.length + 1))}</h2><span class="muted">主管理者可停用或恢復共同管理者</span></div>
+      <div class="team-row"><div class="team-who"><div>${badge('主管理者')}${owner ? '　（你）' : ''}</div><bdi>${E(roster.owner)}</bdi></div></div>
+      ${active.map(entry).join('')}</section>
+    ${closed.length ? `<section class="panel team-panel"><h2>未通過與已停用</h2>${closed.map(entry).join('')}</section>` : ''}`
+  );
+}
+async function loadTeam() {
+  const cl = cloud,
+    ticket = ++rosterVersion;
+  if (!isManager(cl)) return;
+  try {
+    const result = await cl.rpc('rb_team');
+    if (cloud !== cl || ticket !== rosterVersion || page !== 'team') return;
+    roster = result;
+    $('#content').innerHTML = team();
+  } catch (e) {
+    if (cloud === cl && ticket === rosterVersion && page === 'team') {
+      roster = null;
+      $('#content').innerHTML = team();
+      $('#team-loading').textContent = e.message + ' 請按「更新名單」重試。';
+    }
+  }
+}
+function decideMember(action, id) {
+  const cl = cloud,
+    m = roster?.members.find((x) => x.request === id);
+  if (!m || m.self || !Object.hasOwn(reviewActions, action)) throw Error('請先更新名單。');
+  const positive = ['restore', 'approve'].includes(action);
+  const word = reviewActions[action];
+  const notice = positive
+    ? '對方將可查看成本與利潤、編輯全部正式週期、備份與還原帳本、分享對帳單及審核新申請。'
+    : action === 'revoke'
+      ? '停用後，系統會拒絕這個帳號的後續帳本請求。已取得的資料及已發出的客戶分享不會自動收回。'
+      : '對方將無法登入帳本。若日後要開放權限，須由主管理者恢復。';
+  modal(
+    word + '管理權限',
+    `<div class="team-confirm"><div class="kicker">請核對申請人</div><h3 dir="auto">${E(m.name)}</h3><bdi>${E(m.email)}</bdi></div>
+    <p class="review-note">${notice}</p>`,
+    async () => {
+      await cl.rpc('rb_review', { p_request: id, p_action: action });
+      if (cloud !== cl) return;
+      dialog.close();
+      await loadTeam();
+      if (cloud === cl) notify('已' + word);
+    },
+    '確認' + word,
+  );
+}
+function changeMyPassword() {
+  const cl = cloud;
+  modal(
+    '修改密碼',
+    `<div class="password-edit"><div class="muted">${E(cloudUser)}　·　僅修改自己的密碼</div>
+  ${passInput('current', '目前密碼', 'current-password')}${newFields()}
+  <div class="muted">更新後本機會自動重新驗證。若忘記目前密碼，請登出後使用「忘記密碼」。</div></div>`,
+    async (fd) => {
+      const current = fd.get('current'),
+        next = A.validatePassword(fd.get('password'), fd.get('again'), current);
+      try {
+        const email = cl.session.email;
+        const result = await A.changePassword(cl, current, next);
+        if (cloud !== cl) return;
+        const fresh = new Cloud(config.url, config.key);
+        try {
+          const book = await fresh.login(email, next);
+          if (cloud !== cl) {
+            fresh.logout();
+            return;
+          }
+          await enterBook(fresh, book, false, () => cloud === cl);
+          cl.onExpired = null;
+          Device.forget(cl);
+          cl.logout();
+          notify(
+            result.includes('未能')
+              ? '密碼已更新。請在其他裝置確認登入狀態。'
+              : '密碼已更新，本機已重新驗證。',
+          );
+        } catch {
+          fresh.logout();
+          if (cloud === cl) signOut('密碼已更新，請用新密碼重新登入。', true);
+        }
+      } catch (e) {
+        if (cloud === cl) dialog.querySelector('input[name=current]').value = '';
+        throw e;
+      }
+    },
+    '更新密碼',
+  );
 }
 function formal(s) {
   const cycles = s.cycles.filter((q) => !q.demo);
@@ -229,7 +545,9 @@ async function refreshBook() {
     const [fresh, rows] = await Promise.all([cl.rpc('rb_open'), cl.list()]);
     if (cl !== cloud) return;
     const data = M.validate(fresh.state);
-    data.cycles.push(...state.cycles.filter((x) => x.demo && !data.cycles.some((z) => z.id === x.id)));
+    data.cycles.push(
+      ...state.cycles.filter((x) => x.demo && !data.cycles.some((z) => z.id === x.id)),
+    );
     if (data.cycles.some((x) => x.id === active)) data.active = active;
     if (!data.active) data.active = data.cycles[0]?.id || null;
     state = data;
@@ -320,14 +638,14 @@ function accountSettings() {
       '管理登入、客戶授權及資料還原',
       btn('登出', 'cloud-logout', '', 'danger'),
     ) +
-    `<section class="panel"><div class="panel-top"><h2>${E(cloudUser)}</h2>${badge('管理者')}</div>
+    `<section class="panel"><div class="panel-top"><h2>${E(cloudUser)}</h2>${badge(roleName())}</div><div class="actions">${btn('管理者與審核', 'nav', 'team')}${btn('修改密碼', 'change-password')}</div>
     <p class="muted">帳本版本 ${meta.revision}　·　${E(stamp(meta.updatedAt))}　·　正式週期儲存成功後，客戶即可重新整理查閱。</p>
     <div class="actions">${btn('下載完整備份', 'backup', '', 'primary')}${btn('選擇 JSON 還原', 'restore')}${legacyAvailable ? btn('下載此裝置舊資料', 'legacy') : ''}</div>
     <input type="file" id="restore-input" accept=".json,application/json" hidden>
     <p class="muted">雲端與下載備份均排除示範週期。還原將替換全部正式週期、建立還原前快照並撤銷全部分享。</p></section>
     ${authorizationPanel()}
     <section class="panel"><div class="panel-top"><h2>雲端快照</h2>${btn('建立雲端備份', 'cloud-backup', '', 'primary')}</div>
-    <p class="muted">顯示最近 100 筆，含此帳號先前的備份。快照可還原至雲端帳本。</p>
+    <p class="muted">顯示最近 100 筆，含主管理者先前的備份。快照可還原至雲端帳本。</p>
     ${cloudRows.map((r) => `<div class="rowline"><div><strong>${E(r.label)}</strong><div class="muted">${E(stamp(r.created_at))}</div></div>${btn('還原', 'cloud-restore', r.id, 'small')}</div>`).join('') || empty('尚無雲端快照')}</section>` +
     appSettings()
   );
@@ -380,6 +698,11 @@ async function commit(fn, close = true) {
 }
 function go(p) {
   if (dialog.open) dialog.close();
+  if (p === 'team' && !cloud) return;
+  if (p !== page || p === 'team') {
+    roster = null;
+    rosterVersion++;
+  }
   page = p;
   query = '';
   orderFilter = 'all';
@@ -403,7 +726,7 @@ async function setActive(id) {
 function nav(mobile = false) {
   const selected = mobile
     ? pages.filter(([id]) => ['home', 'products', 'orders', 'finance'].includes(id))
-    : pages;
+    : teamPages();
   return (
     selected
       .map(
@@ -412,7 +735,7 @@ function nav(mobile = false) {
       )
       .join('') +
     (mobile
-      ? `<button type="button" data-act="more" class="${['customers', 'cycles', 'settings'].includes(page) ? 'active' : ''}"><span class="nav-icon">${icon('more')}</span><span>更多</span></button>`
+      ? `<button type="button" data-act="more" class="${['customers', 'cycles', 'settings', 'team'].includes(page) ? 'active' : ''}"><span class="nav-icon">${icon('more')}</span><span>更多</span></button>`
       : '')
   );
 }
@@ -433,10 +756,41 @@ function cycleBadge(x) {
           ? badge('已過日期', 'warn')
           : badge('進行中');
 }
+function quickSaveIcon() {
+  const label = cloud ? '保存至雲端' : '保存至本機';
+  const tip = cloud ? '建立全部正式週期的雲端快照' : '下載全部本機週期的 JSON 備份';
+  return `<button type="button" class="save-quick" data-act="quick-save" aria-label="${label}" title="${label} · ${tip}">${icon('save')}</button>`;
+}
+async function saveNow() {
+  if (busy) throw Error('正在保存，請稍候。');
+  busy = true;
+  const cl = cloud;
+  try {
+    if (!cl) {
+      if (config) throw Error('請先登入管理者帳號。');
+      await localBackup();
+      notify('已送出本機備份下載，請到下載項目確認 JSON 檔。');
+      return;
+    }
+    if (!navigator.onLine) throw Error('目前離線，連線後才能保存雲端快照。');
+    const count = formal(state).cycles.length;
+    if (!count && c()?.demo) throw Error('目前只有示範週期，雲端快照只保存正式資料。');
+    const label = '整本保存 · ' + stamp(new Date()) + ' · 版本 ' + meta.revision;
+    const id = await cl.backup(label, meta.revision);
+    if (cl !== cloud) return;
+    cloudRows = [{ id, label, created_at: new Date().toISOString() }, ...cloudRows].slice(0, 100);
+    if (page === 'settings') render();
+    notify('已保存至雲端 · ' + count + ' 個正式週期，可在「備份 → 雲端快照」查看。');
+  } finally {
+    busy = false;
+  }
+}
+
 function render() {
-  if (!cloud && (config || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))) return;
+  if (!cloud && (config || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)))
+    return;
   let x = c();
-  app.innerHTML = `<div class="app-shell"><aside class="sidebar"><div class="brand"><img src="assets/logo.webp" alt="ROBBIT Logo"><div><strong>ROBBIT<br>ENTERPRISE</strong><small>${cloud ? '管理者' : '本機版'}</small></div></div><nav class="nav">${nav()}</nav><div class="side-foot"><div class="local-status"><i></i> ${cloud ? '雲端帳本 · ' + meta.revision : '本機資料庫'}</div><div>V${M.VERSION} · ${navigator.onLine ? '連線中' : '離線模式'}</div>${cloud ? btn('登出', 'cloud-logout', '', 'small ghost') : btn('檢查更新', 'update', '', 'small ghost')}</div></aside><main class="main"><div class="mobile-brand"><img src="assets/logo.webp" alt=""><strong>ROBBIT ENTERPRISE</strong><span class="local-status"><i></i>${navigator.onLine ? (cloud ? '雲端' : '本機') : '離線'}</span>${help}</div><header class="top"><div class="cycle-control"><span class="eyebrow">目前營運週期</span><select id="cycle-picker" aria-label="切換週期">${state.cycles.length ? '' : opt('', '尚未建立週期', true)}${state.cycles.map((q) => opt(q.id, (q.demo ? '[示範] ' : '') + q.name + (q.closed ? '（封存）' : ''), q.id === state.active)).join('')}</select></div><div class="top-actions">${x ? cycleBadge(x) : ''}${btn('+ 週期', 'cycle-new', '', 'small')}${cloud ? btn('重新整理', 'refresh', '', 'small refresh-top') : ''}${btn(icon('settings') + '<span class="sr-only">備份設定</span>', 'nav', 'settings', 'icon-btn')}${help}</div></header>${x?.demo ? `<div class="demo-banner"><span><strong>示範模式</strong> · 以下皆為虛構測試資料，與正式週期分開。</span>${btn('移除示範', 'demo-delete', x.id, 'small')}</div>` : ''}${cloud && !navigator.onLine ? '<div class="notice">目前離線，無法寫入雲端。連線後請重新整理。</div>' : ''}<div id="content"></div></main><nav class="mobile-nav" aria-label="主選單">${nav(true)}</nav></div>`;
+  app.innerHTML = `<div class="app-shell"><aside class="sidebar"><div class="brand"><img src="assets/logo.webp" alt="ROBBIT Logo"><div><strong>ROBBIT<br>ENTERPRISE</strong><small>${cloud ? roleName() : '本機版'}</small></div></div><nav class="nav">${nav()}</nav><div class="side-foot"><div class="local-status"><i></i> ${cloud ? '雲端帳本 · ' + meta.revision : '本機資料庫'}</div><div>V${M.VERSION} · ${navigator.onLine ? '連線中' : '離線模式'}</div>${cloud ? btn('登出', 'cloud-logout', '', 'small ghost') : btn('檢查更新', 'update', '', 'small ghost')}</div></aside><main class="main"><div class="mobile-brand"><img src="assets/logo.webp" alt=""><strong>ROBBIT ENTERPRISE</strong><span class="local-status"><i></i>${navigator.onLine ? (cloud ? '雲端' : '本機') : '離線'}</span>${quickSaveIcon()}${help}</div><header class="top"><div class="cycle-control"><span class="eyebrow">目前營運週期</span><select id="cycle-picker" aria-label="切換週期">${state.cycles.length ? '' : opt('', '尚未建立週期', true)}${state.cycles.map((q) => opt(q.id, (q.demo ? '[示範] ' : '') + q.name + (q.closed ? '（封存）' : ''), q.id === state.active)).join('')}</select></div><div class="top-actions">${x ? cycleBadge(x) : ''}${btn('+ 週期', 'cycle-new', '', 'small')}${cloud ? btn('重新整理', 'refresh', '', 'small refresh-top') : ''}${quickSaveIcon()}${btn(icon('settings') + '<span class="sr-only">備份設定</span>', 'nav', 'settings', 'icon-btn')}${help}</div></header>${x?.demo ? `<div class="demo-banner"><span><strong>示範模式</strong> · 以下皆為虛構測試資料，與正式週期分開。</span>${btn('移除示範', 'demo-delete', x.id, 'small')}</div>` : ''}${cloud && !navigator.onLine ? '<div class="notice">目前離線，無法寫入雲端。連線後請重新整理。</div>' : ''}<div id="content"></div></main><nav class="mobile-nav" aria-label="主選單">${nav(true)}</nav></div>`;
   $('#cycle-picker').onchange = (e) =>
     setActive(e.target.value)
       .then(() => {
@@ -454,7 +808,10 @@ function render() {
       `<div class="panel">${empty('尚未建立週期', '建立活動名稱與起訖日期後即可開始使用。', btn('建立週期', 'cycle-new', '', 'primary'))}</div>`;
     return;
   }
-  content.innerHTML = { home, products, orders, customers, finance, cycles, settings }[page]();
+  content.innerHTML = { home, products, orders, customers, finance, cycles, settings, team }[
+    page
+  ]();
+  if (page === 'team' && !roster) loadTeam();
   let input = $('#restore-input');
   if (input)
     input.onchange = async () => {
@@ -1023,7 +1380,8 @@ function tierModal() {
         throw Error('類別格式不合法（最多 20 個）');
       await commit((s, w) => {
         w.tiers = tt;
-        for (let p of w.products) for (let t of tt) if (!Object.hasOwn(p.prices, t)) p.prices[t] = null;
+        for (let p of w.products)
+          for (let t of tt) if (!Object.hasOwn(p.prices, t)) p.prices[t] = null;
       });
     },
   );
@@ -1278,7 +1636,9 @@ function orderDetail(id) {
                 td(E(p.method)),
                 td(F(p.amount)),
                 td(E(p.note)),
-                td(x.closed ? '—' : btn('移除', 'payment-delete', o.id + '|' + p.id, 'small danger')),
+                td(
+                  x.closed ? '—' : btn('移除', 'payment-delete', o.id + '|' + p.id, 'small danger'),
+                ),
               ),
             ),
           )
@@ -1393,7 +1753,14 @@ function exportCSV(kind) {
       ['售出數量', s.units],
     ],
     products: [
-      ['商品', '件數', '品項銷售額', '已知成本', '成本未設定件數', '品項毛利（未扣整單折扣／運費）'],
+      [
+        '商品',
+        '件數',
+        '品項銷售額',
+        '已知成本',
+        '成本未設定件數',
+        '品項毛利（未扣整單折扣／運費）',
+      ],
       ...p.map((r) => [
         r.name,
         r.qty,
@@ -1476,7 +1843,13 @@ function exportCSV(kind) {
     let ids = new Set(
       x.orders
         .filter((o) =>
-          M.orderMatch(o, { query, payment: orderFilter, shipping: shippingFilter, dateFrom, dateTo }),
+          M.orderMatch(o, {
+            query,
+            payment: orderFilter,
+            shipping: shippingFilter,
+            dateFrom,
+            dateTo,
+          }),
         )
         .map((o) => o.id),
     );
@@ -1490,7 +1863,8 @@ function exportCSV(kind) {
 }
 async function localBackup() {
   const record = cloud ? await cloud.rpc('rb_open') : await S.load();
-  if (record.meta.revision !== meta.revision) throw Error('其他裝置或頁籤已更新帳本，請重新整理再備份');
+  if (record.meta.revision !== meta.revision)
+    throw Error('其他裝置或頁籤已更新帳本，請重新整理再備份');
   S.download('ROBBIT_backup_' + M.today() + '.json', JSON.stringify(record.state, null, 2));
 }
 async function restoreData(data, source) {
@@ -1503,7 +1877,9 @@ async function restoreData(data, source) {
   const target = cloud
     ? '雲端所有正式週期並撤銷全部客戶分享，同時建立還原前快照'
     : '本機所有週期，並保留還原前快照';
-  if (!confirm('使用 ' + source + ' 還原 ' + data.cycles.length + ' 個週期？將替換' + target + '。'))
+  if (
+    !confirm('使用 ' + source + ' 還原 ' + data.cycles.length + ' 個週期？將替換' + target + '。')
+  )
     return;
   if (busy) throw Error('正在儲存，請稍候');
   busy = true;
@@ -1541,6 +1917,18 @@ async function runAction(a, id) {
         notify('已撤銷分享');
       }
       break;
+    case 'change-password':
+      if (cloud) changeMyPassword();
+      break;
+    case 'team-refresh':
+      await loadTeam();
+      break;
+    case 'team-approve':
+    case 'team-reject':
+    case 'team-revoke':
+    case 'team-restore':
+      decideMember(a.slice(5), id);
+      break;
     case 'refresh':
       await refreshBook();
       break;
@@ -1560,8 +1948,8 @@ async function runAction(a, id) {
     case 'more':
       modal(
         '更多功能',
-        `<div class="more-grid">${pages
-          .filter(([id]) => ['customers', 'cycles', 'settings'].includes(id))
+        `<div class="more-grid">${teamPages()
+          .filter(([id]) => ['customers', 'cycles', 'settings', 'team'].includes(id))
           .map(([id, g, name]) => btn(icon(g) + ' ' + name, 'nav', id, 'more-item'))
           .join('')}</div>`,
         null,
@@ -1627,7 +2015,11 @@ async function runAction(a, id) {
       break;
     case 'cycle-toggle': {
       let w = find(state.cycles, id);
-      if (confirm(w.closed ? '重新開啟週期？' : '封存週期後將禁止新增及修改營運資料，仍可查看與匯出。'))
+      if (
+        confirm(
+          w.closed ? '重新開啟週期？' : '封存週期後將禁止新增及修改營運資料，仍可查看與匯出。',
+        )
+      )
         await commit((s) => {
           find(s.cycles, id).closed = !w.closed;
         });
@@ -1753,6 +2145,9 @@ async function runAction(a, id) {
     case 'export':
       exportCSV(id);
       break;
+    case 'quick-save':
+      await saveNow();
+      break;
     case 'backup':
       await localBackup();
       break;
@@ -1817,15 +2212,29 @@ document.addEventListener('click', (e) => {
 dialog.addEventListener('close', () => {
   if (!dialog.open) dialog.replaceChildren();
 });
-for (const event of ['keydown', 'pointerdown', 'touchstart', 'scroll'])
-  document.addEventListener(event, userActivity, { passive: true });
+window.addEventListener('storage', syncDevice);
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) checkAccess();
+});
+document.addEventListener('visibilitychange', checkAccess);
+window.addEventListener('hashchange', () => {
+  if (!config || !/(?:^#|&)(access_token|refresh_token|type|error|error_code)=/.test(location.hash))
+    return;
+  if (cloud || resetClient) history.replaceState(null, '', location.pathname);
+  else startAccount();
+});
 window.addEventListener('pagehide', () => {
-  if (cloud) signOut('請重新登入。');
+  if (resetClient) loginScreen('重設程序已關閉，請重新申請。');
 });
 dialog.addEventListener('cancel', (e) => {
   if (dialog.querySelector('#modal-form')?.dataset.busy) e.preventDefault();
 });
 window.addEventListener('online', () => {
+  if (waitingForCloud) {
+    reopen();
+    return;
+  }
+  checkAccess();
   if (!dialog.open && (!config || cloud)) render();
 });
 window.addEventListener('offline', () => {
@@ -1843,7 +2252,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   });
   navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('離線安裝未完成', e));
 }
-if (config || !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) loginScreen();
+if (config || !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname))
+  await startAccount();
 else
   try {
     ({ state, meta } = await S.load());

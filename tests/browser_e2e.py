@@ -88,6 +88,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         page.get_by_role("button", name="下載完整備份").click()
     dl.value.save_as(str(backup))
     assert json.loads(backup.read_text())["schema"] == 1
+    with page.expect_download() as local:
+        page.get_by_role("button", name="保存至本機").click()
+    assert json.loads(local.value.path().read_text()) == json.loads(backup.read_text())
     # A second tab sees same revision; first tab writes, second tab must not overwrite.
     second = ctx.new_page()
     second.on("dialog", lambda d: d.accept())
@@ -96,6 +99,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.get_by_role("button", name="+ 週期", exact=True).click()
     page.locator("input[name=name]").fill("第二期")
     modal_save()
+    with page.expect_download() as full:
+        page.get_by_role("button", name="保存至本機").click()
+    assert len(json.loads(full.value.path().read_text())["cycles"]) == 2
     second.get_by_role("button", name="+ 週期", exact=True).click()
     second.locator("input[name=name]").fill("不應覆蓋的資料")
     second.locator("#dialog").get_by_role("button", name="儲存", exact=True).click()
@@ -127,6 +133,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     ctx.set_offline(True)
     page.reload()
     expect(page.locator(".hero")).to_contain_text("驗收營運週期")
+    with page.expect_download() as local:
+        page.get_by_role("button", name="保存至本機").click()
+    assert json.loads(local.value.path().read_text())["cycles"][0]["orders"]
     # The PWA must not redirect navigation to the admin app for the customer page or the manual.
     assert (
         page.evaluate("async () => (await (await fetch('./UserManual.pdf')).text()).slice(0,5)")

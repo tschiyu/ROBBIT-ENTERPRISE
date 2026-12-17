@@ -105,7 +105,7 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           ROBBIT_ADMIN_UID: ${{ secrets.ROBBIT_ADMIN_UID }}
         run: python3 scripts/migrate.py
-      - name: Check anonymous access rejects invalid proof
+      - name: Check anonymous access and report Auth settings
         run: python3 scripts/check_api.py
 
   deploy:

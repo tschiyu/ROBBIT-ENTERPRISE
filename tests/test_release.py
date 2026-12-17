@@ -7,10 +7,30 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import migrate, update, release
+import check_api, migrate, update, release
 
 
 class Release(unittest.TestCase):
+    def test_auth_diagnostics(self):
+        from unittest.mock import MagicMock
+
+        config = {"url": "https://example.test", "key": "fake-public-key"}
+        for data, count in [
+            ({"disable_signup": True, "mailer_autoconfirm": True}, 2),
+            ({"disable_signup": False, "mailer_autoconfirm": False}, 0),
+            ({}, 1),
+        ]:
+            opener = MagicMock()
+            opener.open.return_value.__enter__.return_value = StringIO(json.dumps(data))
+            output = StringIO()
+            with redirect_stdout(output):
+                check_api.verify_auth(opener, config)
+            self.assertEqual(output.getvalue().count("::warning::"), count)
+            self.assertNotIn(config["key"], output.getvalue())
+            req = opener.open.call_args.args[0]
+            self.assertEqual(req.get_method(), "GET")
+            self.assertEqual(req.full_url, "https://example.test/auth/v1/settings")
+
     def test_browser_ci_runtime(self):
         # Changing this combination requires checking Playwright's native dependencies.
         workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf8")
@@ -77,7 +97,9 @@ class Release(unittest.TestCase):
                 self.assertIsNone(zipfile.testzip())
                 self.assertEqual(len(zipfile.namelist()), len(release.FILES) + 1)
                 self.assertTrue(
-                    all(b"\r\n" in zipfile.read(n) for n in zipfile.namelist() if n.endswith(".bat"))
+                    all(
+                        b"\r\n" in zipfile.read(n) for n in zipfile.namelist() if n.endswith(".bat")
+                    )
                 )
 
     def test_targets(self):
@@ -87,7 +109,10 @@ class Release(unittest.TestCase):
             "git@github.com:owner/ROBBIT-ENTERPRISE.git",
         ]:
             self.assertEqual(update.repo_name(s), "owner/ROBBIT-ENTERPRISE")
-        for s in ["https://github.com/owner/TravelBook", "https://other.test/owner/ROBBIT-ENTERPRISE"]:
+        for s in [
+            "https://github.com/owner/TravelBook",
+            "https://other.test/owner/ROBBIT-ENTERPRISE",
+        ]:
             with self.assertRaises(update.UpdateError):
                 update.repo_name(s)
 

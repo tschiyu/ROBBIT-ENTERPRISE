@@ -793,3 +793,245 @@ dialog {
     display: block;
   }
 }
+
+/* Shared management and identity */
+.login-layout {
+  margin: clamp(22px, 6vh, 76px) auto;
+}
+.login-body {
+  padding: 42px 10% 30px;
+  min-width: 0;
+}
+.login-body form {
+  margin-top: 20px;
+  gap: 14px;
+}
+.auth-register .login-body {
+  padding-top: 28px;
+  padding-bottom: 20px;
+}
+.auth-register .login-body form {
+  gap: 11px;
+  margin: 14px 0 6px;
+}
+.login-body p.login-hint {
+  margin: 8px 0 0;
+  padding-top: 15px;
+}
+.auth-links {
+  display: flex;
+  gap: 2px 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.auth-links button {
+  border: 0;
+  padding: 6px 0;
+  min-height: 40px;
+  color: #37634e;
+  font-size: 13px;
+  font-weight: 650;
+  background: transparent;
+}
+.auth-links button:hover {
+  color: #88501d;
+  text-decoration: underline;
+}
+.auth-links button:first-child {
+  color: #894c21;
+}
+#login-info:not(:empty) {
+  background: #fff0e8;
+  border-radius: 10px;
+  padding: 10px 13px;
+}
+#login-info.positive:not(:empty) {
+  color: #25563f;
+  background: #e5f2e9;
+}
+.password-rule {
+  display: block;
+  color: #58655d;
+  font-size: 13px;
+  font-weight: 400;
+}
+.password-edit {
+  display: grid;
+  gap: 16px;
+}
+.account-card,
+.team-row,
+.account-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.account-card,
+.team-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.account-summary,
+.account-summary > div,
+.team-who,
+.team-panel {
+  min-width: 0;
+}
+.account-summary strong,
+.team-who bdi,
+.team-confirm bdi {
+  overflow-wrap: anywhere;
+}
+.account-summary .kicker {
+  letter-spacing: 0.04em;
+  margin-bottom: 5px;
+}
+.account-symbol {
+  background: #e4ede4;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+}
+.team-row {
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+}
+.team-row:last-child {
+  padding-bottom: 0;
+}
+.team-panel h2 .tag {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.team-who {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+}
+.team-who strong {
+  font-size: 16px;
+  margin-right: 8px;
+}
+.team-who small {
+  color: #617468;
+  font-size: 12px;
+}
+.team-confirm {
+  padding: 20px;
+  background: #f0f4ed;
+  border-radius: 12px;
+}
+.team-confirm h3 {
+  margin: 10px 0 4px;
+}
+.review-note {
+  background: #fbf1df;
+  color: #72451d;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.65;
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
+.team-row .actions button {
+  min-width: 75px;
+  min-height: 39px;
+}
+@media (max-width: 720px) {
+  .login-body {
+    padding: 23px 7%;
+  }
+  .login-art {
+    padding: 12px 7%;
+    gap: 9px;
+  }
+  .login-art h2 {
+    font-size: 18px;
+  }
+  .auth-links {
+    gap: 0 12px;
+  }
+  .auth-links button {
+    min-height: 42px;
+  }
+  .login-body input,
+  .password-edit input {
+    font-size: 16px;
+  }
+  .account-card,
+  .team-row {
+    gap: 12px;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .team-row .actions {
+    display: flex;
+    width: 100%;
+  }
+  .team-row .actions:empty {
+    display: none;
+  }
+  .team-row .actions button {
+    flex: 1;
+    min-height: 44px;
+  }
+}
+
+.save-quick {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  flex: none;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #e7efe4;
+  color: #174c38;
+  border: 1px solid #c7d9ca;
+  border-radius: 11px;
+}
+.save-quick:hover {
+  background: #dbe8d8;
+  color: #0d3d2d;
+}
+.save-quick:disabled {
+  opacity: 0.5;
+}
+.reconnect {
+  margin: 12vh auto;
+  width: min(90%, 470px);
+}
+@media (max-width: 700px) {
+  .top-actions .save-quick {
+    display: none;
+  }
+  .mobile-brand .save-quick {
+    height: 36px;
+    min-height: 36px;
+    width: 36px;
+  }
+  .mobile-brand strong {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 383px) {
+  .mobile-brand .local-status {
+    font-size: 0;
+    gap: 0;
+  }
+  .mobile-brand {
+    gap: 5px;
+  }
+  .mobile-brand strong {
+    font-size: 11px;
+  }
+  .mobile-brand img {
+    width: 30px;
+    height: 30px;
+  }
+}

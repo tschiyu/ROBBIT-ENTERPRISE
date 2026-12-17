@@ -47,13 +47,23 @@ def run(db):
             db(f"set role {scope}; delete from {tbl};", "permission denied")
     call(db, "rb_open", who=None, fail="permission denied")
     call(db, "rb_open", who=OTHER, fail="ADMIN_REQUIRED")
-    call(db, "rb_save", dict(p_data=book, p_rev=0, p_restore=False), who=OTHER, fail="ADMIN_REQUIRED")
-    call(db, "rb_save", dict(p_data=book, p_rev=0, p_restore=False), who=None, fail="permission denied")
+    call(
+        db, "rb_save", dict(p_data=book, p_rev=0, p_restore=False), who=OTHER, fail="ADMIN_REQUIRED"
+    )
+    call(
+        db,
+        "rb_save",
+        dict(p_data=book, p_rev=0, p_restore=False),
+        who=None,
+        fail="permission denied",
+    )
     call(db, "rb_snapshots", who=OTHER, fail="ADMIN_REQUIRED")
     assert call(db, "rb_open")["meta"]["revision"] == 0
     assert [x["label"] for x in call(db, "rb_snapshots")] == ["既有快照"]
     assert not call(
-        db, "rb_snapshot", {"p_id": db(f"select id from public.robbit_backups where user_id='{OTHER}'")}
+        db,
+        "rb_snapshot",
+        {"p_id": db(f"select id from public.robbit_backups where user_id='{OTHER}'")},
     )
     assert save(0)["revision"] == 1
     save(0, fail="REVISION_CONFLICT")
@@ -71,10 +81,28 @@ def run(db):
     assert "wrong-recipient" in str(two)
     assert all(
         t not in str(one)
-        for t in ("SECRET", "wrong-", "private", "cost", "Cost", "note", "tier", "phone", "customerId")
+        for t in (
+            "SECRET",
+            "wrong-",
+            "private",
+            "cost",
+            "Cost",
+            "note",
+            "tier",
+            "phone",
+            "customerId",
+        )
     )
     order = one["orders"][0]
-    assert set(order) == {"number", "date", "fulfillment", "discount", "shipping", "lines", "payments"}
+    assert set(order) == {
+        "number",
+        "date",
+        "fulfillment",
+        "discount",
+        "shipping",
+        "lines",
+        "payments",
+    }
     assert set(order["lines"][0]) == {"name", "unit", "qty", "price"}
     assert set(order["payments"][0]) == {"date", "amount", "method"}
     c["orders"][0]["payments"][0]["amount"] = 3500
@@ -109,6 +137,111 @@ def run(db):
     )
 
 
+def team_checks(db):
+    member = "00000000-0000-4000-8000-000000000003"
+    second = "00000000-0000-4000-8000-000000000004"
+    third = "00000000-0000-4000-8000-000000000005"
+
+    def status(uid):
+        return call(db, "rb_access", who=uid)
+
+    def record(email):
+        return next(x for x in call(db, "rb_team")["members"] if x["email"] == email)
+
+    def decide(row, action, who=ADMIN, fail=None):
+        return call(db, "rb_review", dict(p_request=row["request"], p_action=action), who, fail)
+
+    for role in ("anon", "authenticated"):
+        db(f"set role {role};select * from robbit_private.members;", "permission denied")
+        db(
+            f"set role {role};update robbit_private.members set state='approved';",
+            "permission denied",
+        )
+    assert status(ADMIN) == {"role": "owner"}
+    assert status(OTHER) == {"role": "none"}
+    for fn in ("rb_access", "rb_team"):
+        call(db, fn, who=None, fail="permission denied")
+    call(db, "rb_team", who=OTHER, fail="ADMIN_REQUIRED")
+    data = sample()
+    call(db, "rb_open")
+    call(db, "rb_save", dict(p_data=data, p_rev=0, p_restore=False))
+    for uid, mail in [(member, "lin"), (second, "wei"), (third, "chen")]:
+        db(
+            f"""insert into auth.users(id,email,confirmation_sent_at,raw_user_meta_data)
+          values('{uid}','{mail}@example.test',now(),
+          '{{"robbit_application":"team-v1","robbit_name":"林小姐","role":"owner","state":"approved"}}');"""
+        )
+    assert status(member) == {"role": "unconfirmed"}
+    assert call(db, "rb_team")["members"] == []
+    db(
+        f"update auth.users set email_confirmed_at=now() where id in ('{member}','{second}','{third}');"
+    )
+    assert status(member) == {"role": "pending"}
+    assert status(member) == {"role": "pending"}
+    row = record("lin@example.test")
+    assert row["state"] == "pending" and len(call(db, "rb_team")["members"]) == 3
+    decide(row, "approve", None, "permission denied")
+    decide(row, "approve", member, "ADMIN_REQUIRED")
+    call(db, "rb_team", who=member, fail="ADMIN_REQUIRED")
+    call(db, "rb_open", who=member, fail="ADMIN_REQUIRED")
+    call(db, "rb_snapshots", who=member, fail="ADMIN_REQUIRED")
+    decide(row, "restore", fail="REVIEW_CHANGED")
+    assert decide(row, "approve")["state"] == "approved"
+    decide(row, "approve", fail="REVIEW_CHANGED")
+    assert status(member) == {"role": "manager"}
+    fresh = call(db, "rb_open", who=member)
+    assert fresh["state"] == data and fresh["meta"]["revision"] == 1
+    data["cycles"][0]["name"] = "共同管理者更新"
+    assert call(db, "rb_save", dict(p_data=data, p_rev=1, p_restore=False), member)["revision"] == 2
+    assert call(db, "rb_open")["state"] == data
+    call(db, "rb_save", dict(p_data=data, p_rev=1, p_restore=False), ADMIN, "REVISION_CONFLICT")
+    snap = call(db, "rb_backup", dict(p_label="共同管理", p_rev=2), member)
+    assert call(db, "rb_snapshot", dict(p_id=snap)) == data
+    assert len(call(db, "rb_snapshots", who=member)) == 2
+    assert db("select count(*) from robbit_private.books") == "1"
+    decide(record("lin@example.test"), "revoke", member, "REVIEW_CHANGED")
+    decide(record("wei@example.test"), "reject", member)
+    assert status(second) == {"role": "rejected"}
+    call(db, "rb_open", who=second, fail="ADMIN_REQUIRED")
+    decide(record("wei@example.test"), "restore", member, "OWNER_REQUIRED")
+    decide(record("wei@example.test"), "restore")
+    assert status(second) == {"role": "manager"}
+    decide(record("wei@example.test"), "revoke", member, "OWNER_REQUIRED")
+    decide(record("chen@example.test"), "approve", member)
+    assert status(third) == {"role": "manager"}
+    db(f"update auth.users set email='changed@example.test' where id='{third}';")
+    assert status(third) == {"role": "changed"}
+    call(db, "rb_open", who=third, fail="ADMIN_REQUIRED")
+    decide(record("chen@example.test"), "revoke")
+    decide(record("chen@example.test"), "restore", fail="IDENTITY_CHANGED")
+    decide(record("lin@example.test"), "revoke")
+    assert status(member) == {"role": "revoked"}
+    for fn, args in [
+        ("rb_open", {}),
+        ("rb_snapshots", {}),
+        ("rb_team", {}),
+        ("rb_save", dict(p_data=data, p_rev=2, p_restore=False)),
+        ("rb_backup", dict(p_label="拒絕", p_rev=2)),
+        ("rb_snapshot", dict(p_id=snap)),
+        ("rb_revoke", dict(p_id=snap)),
+        ("rb_issue", dict(p_cycle="x", p_customer="y", p_proof="c" * 64, p_days=7, p_rev=2)),
+    ]:
+        call(db, fn, args, who=member, fail="ADMIN_REQUIRED")
+    db(
+        f"""update auth.users set raw_user_meta_data='{{"robbit_application":"team-v1","role":"owner"}}' where id='{member}';"""
+    )
+    assert status(member) == {"role": "revoked"}
+    decide(record("lin@example.test"), "restore")
+    assert status(member) == {"role": "manager"}
+    assert db("select owner_id from robbit_private.administrator") == ADMIN
+    assert len(call(db, "rb_team")["members"]) == 3
+    print(
+        "PASS shared ledger, pending, forged role ignored, manager review, self-review denied, duplicate and stale review, reject, suspend, restore, changed identity, book and snapshot isolation."
+    )
+
+
 if __name__ == "__main__":
     with database() as db:
         run(db)
+    with database() as db:
+        team_checks(db)

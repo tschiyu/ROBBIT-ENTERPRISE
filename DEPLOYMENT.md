@@ -1,6 +1,12 @@
-# ROBBIT ENTERPRISE V2.0.1｜部署與發行
+# ROBBIT ENTERPRISE V2.1.0｜部署與發行
 
 正常進版只需要一份完整 ZIP 和本機 Git 工作目錄。Supabase 繼續提供身分驗證、帳本及客戶查閱。Actions 會在新版本有資料庫變更時套用尚未執行的 SQL。帳號停用、服務暫停、用量超限或金鑰更換仍需要處理。
+
+## 已有雲端帳本時
+
+1. 先下載完整 JSON 到 Git 目錄外。保留目前的 Supabase 專案、GitHub 四個欄位與 Pages 網址。**請勿把共同管理者的 UID 填入 `ROBBIT_ADMIN_UID`**。
+2. 第一次啟用申請與重設密碼時，先核對下方 [信箱驗證與密碼重設](#信箱驗證與密碼重設)。符合時無須改動。日後成員申請、審核及停用都從 App 操作。
+3. 依 [日後進版](#日後進版) 發布。工作流程會保留既有資料庫歷史，補上尚未套用的成員權限變更。部署後以原帳號登入一次，核對原帳本及快照。已有正式資料時，無須再次匯入或還原。
 
 ## 第一次升級
 
@@ -9,7 +15,7 @@
 ### 1. 確認 Supabase
 
 - 到 [Dashboard](https://supabase.com/dashboard) 開啟 ROBBIT Project。若未建立則建立一個專用 Project，保存資料庫密碼。
-- Authentication → Users，選擇 Email 已確認、知道登入密碼的一位管理者。複製 User UID。新增管理者時可用 Add user 建立且確認帳號。建議停止不需要的公開註冊。無須逐一為客戶建立帳號。
+- Authentication → Users，選擇 Email 已確認的主管理者，複製 User UID。全新專案可用 Add user 建立第一位主管理者並完成信箱確認。往後由共同管理者在 App 自行註冊。查帳客戶無須建立帳號。
 - 取得 Project URL、Settings → API Keys 的 Publishable key。Data API 須啟用，且 exposed schemas 中包含 `public`。請保持 `robbit_private`、`robbit_meta` 不對外公開。
 - 點 Connect → URI → Session pooler，複製 5432 連線字串。使用該專案的資料庫密碼，替換包含方括號的密碼占位符。密碼內的特殊字元只編碼一次，例如 @ → %40、# → %23、/ → %2F、% → %25。不要把整段 URI 一起編碼。請勿使用 6543。
 
@@ -24,6 +30,23 @@ postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@aws-0-REGION.pooler.supabase.
 ```powershell
 py -3 -c "import getpass,urllib.parse; print(urllib.parse.quote(getpass.getpass('Database password: '), safe=''))"
 ```
+
+### 信箱驗證與密碼重設
+
+在 Supabase → Authentication 逐項確認。設定位置可能隨後台調整。可搭配 [圖解手冊第 21 頁](UserManual.pdf#page=21)。
+
+| 設定位置 | 正式值與驗收方式 |
+|---|---|
+| Sign In / Providers | 開啟 **Email**、**Allow new users to sign up** 和 **Confirm Email**。App 要求先驗證信箱才能進入待審名單。啟用新使用者註冊會允許外部人士建立 Auth 帳號，帳本權限仍需現任管理者核准。 |
+| URL Configuration | Site URL 設為 Deploy Pages 顯示的正式 App 根網址，Redirect URLs 加入相同網址。保留專案路徑與結尾的斜線，例如 `https://tschiyu.github.io/ROBBIT-ENTERPRISE/`。請換成實際部署網址，避免使用萬用字元。若使用自訂網域，請以最終對外網址為準。 |
+| SMTP Settings | 要寄信給 Supabase 專案團隊以外的人，請啟用自訂 SMTP 並填入寄信服務核准的寄件者、主機、連接埠、帳號及密碼。SMTP 密碼只存入服務後台。請檢查寄件網域、寄送頻率和郵件攔截。 |
+| Email Templates | Confirm signup 和 Reset password 保留預設驗證連結 `{{ .ConfirmationURL }}`。如使用自訂範本，實際確認兩種信件均能回到正式 App。 |
+
+Actions 在部署前讀取公開的 Auth 設定，註冊關閉或未要求確認信箱會顯示警告。這項提示不會阻擋原主管理者使用帳本。工作流程不更改 Auth 設定，不讀 SMTP 密碼，也不代寄信。無須把 `service_role` 或其他服務端密鑰放進前端或 GitHub Variables。
+
+**啟用驗收**　部署完成後，用可收信且經授權的測試信箱提出申請。開信驗證，確認核准前無法開帳。從主管理者帳號核准，再登入測試帳號，修改密碼，登出並完成忘記密碼流程。最後停用測試成員並確認其無法再載入帳本。
+
+寄信與驗證機制請參考 [自訂 SMTP](https://supabase.com/docs/guides/auth/auth-smtp)、[回站網址](https://supabase.com/docs/guides/auth/redirect-urls)、[密碼登入](https://supabase.com/docs/guides/auth/passwords) 和 [PKCE](https://supabase.com/docs/guides/auth/sessions/pkce-flow)。
 
 ### 2. 到 GitHub 設定一次
 
@@ -60,7 +83,7 @@ py -3 scripts/release.py check
 git init -b main
 git add -- .
 git status --short
-git commit -m "Release ROBBIT ENTERPRISE V2.0.1"
+git commit -m "Release ROBBIT ENTERPRISE V2.1.0"
 git remote add origin https://github.com/OWNER/ROBBIT-ENTERPRISE.git
 git push -u origin main
 ```
@@ -88,7 +111,7 @@ git push -u origin main
 | 工作 | 驗證與結果 |
 |---|---|
 | Test and package | 檢查手冊、Markdown、版本與檔案雜湊，執行 Node.js 24 和 Python 測試，再用 Playwright 1.56.0、Chromium 141 與隔離 PostgreSQL 16 驗收。完整 ZIP 會放入 ROBBIT-ENTERPRISE artifact。 |
-| Prepare Pages and migrate | 只複製公開清單，根據兩個 Variables 產生公開 config.js。以 Secrets 驗證專案及管理者，執行資料庫交易。最後用無效憑證檢查匿名查詢不回傳帳務資料。 |
+| Prepare Pages and migrate | 只複製公開清單，根據兩個 Variables 產生公開 config.js。以 Secrets 驗證專案及管理者，執行資料庫交易。最後用無效憑證檢查匿名查詢不回傳帳務資料，並檢查註冊與信箱驗證設定。 |
 | Deploy Pages | 只有前兩項成功才發布。從環境輸出開啟正式網址，關閉舊頁籤後確認版本。 |
 
 正式站只使用部署後產生的公開設定。Repo 內 `config.js` 保持 null，只有 localhost 等回環位址會啟用獨立模式。公開站如缺設定會關閉登入，避免誤用本機資料。
@@ -97,28 +120,40 @@ git push -u origin main
 
 ## 升級後與資料保護
 
-原 `public.robbit_backups` 快照資料保留。正式版改由指定管理者透過函式讀寫，舊版直讀快照的權限會收回。首次登入沒有自動覆蓋帳本。從「備份」選一份原快照或 JSON 還原。還原會建立還原前快照並撤銷全部客戶分享，無法透過還原重新啟用舊憑證。
+原 `public.robbit_backups` 快照資料保留。管理者共用原主管理者名下的帳本與快照，透過受控函式讀寫。只有在首次匯入或需要回復舊資料時，才從「備份」選一份原快照或 JSON 還原。還原會建立還原前快照並撤銷全部客戶分享，無法透過還原重新啟用舊憑證。
 
-正式帳本為單一管理者、單份 JSONB 與版本號。每次編輯提交前端驗證過的完整正式資料。資料庫鎖定帳本列，拒絕過期寫入。已授權客戶只有 `rb_statement` 可查，該函式依伺服器綁定的帳本、週期及客戶 ID 逐欄建立回應。客戶頁不接受由查詢者指定的客戶 ID。查閱碼及連結原文不存入資料表，伺服器保存查閱憑證的摘要。兩者必須分開傳送。資料庫不做真人身分核驗。查閱權杖如有外洩立即撤銷。
+### 成員、裝置與資料範圍
+
+- `20261217000200_team.sql` 新增內部成員表及 `rb_access`、`rb_team`、`rb_review`。申請人完成信箱驗證後，查詢本人狀態或管理者更新名單時才建立待審項目。沒有 App 申請標記的其他既有 Auth 使用者不會自動取得身分。
+- 主管理者及已核准成員都能審核新申請。只有主管理者可停用或恢復。審核時請核對完整信箱，勿只看自填姓名。資料庫透過目前 Auth 身分與成員紀錄判定權限，並核對登記信箱。成員無法自行核准，重設密碼也不會授予新權限。
+- 共同管理者可以取得全部正式帳務、成本、利潤與完整備份，能還原整本帳和簽發分享。停用會阻止後續帳本讀寫。前景頁約每分鐘重新檢查權限，已下載資料不會消失。如有需要，另行撤銷客戶分享。
+- 管理者第一次成功開啟帳本後，在這台裝置保留加密的更新憑證，瀏覽器以 IndexedDB 保存不可匯出的金鑰。重新開啟時會向伺服器更新登入並重新核權。App 不設閒置登出。手動登出會清除同站同設定檔的登入。瀏覽器、主畫面 App 與不同裝置的儲存空間可能分開，請逐一確認。
+- 請只在信任的裝置與網站使用。相同來源的程式碼仍能使用瀏覽器內的金鑰。如有共用網域下的其他網站，建議正式站使用專用網域。請勿將備份、密碼或身分資料放入公開儲存庫。服務端的 [登入工作階段政策](https://supabase.com/docs/guides/auth/sessions) 仍會生效。
+
+### 寫入與客戶分享
+
+正式帳本使用單份 JSONB 與版本號。每次編輯提交前端驗證過的完整正式資料。資料庫鎖定帳本列，拒絕過期寫入。已授權客戶只有 `rb_statement` 可查，該函式依伺服器綁定的帳本、週期及客戶 ID 逐欄建立回應。客戶頁不接受由查詢者指定的客戶 ID。查閱碼及連結原文不存入資料表，伺服器保存查閱憑證的摘要。兩者必須分開傳送。資料庫不做真人身分核驗。查閱權杖如有外洩立即撤銷。
 
 第一次上線請依 [操作手冊第 20 頁](UserManual.pdf#page=20) 使用虛構資料驗收。若需要更換指定管理者，不要刪除舊帳號或任意變更 UID。請先完整備份，另行規劃經授權的帳本與快照移轉。
 
 ## 故障處理
 
-### V2.0.0 在安裝 Chromium 時停止
+### 申請、收信或登入
 
-如果在 `Test and package → Set up isolated browser tests` 看見 `Playwright does not support chromium on ubuntu26.04-x64`，代表該次執行在測試環境安裝階段停止，尚未進入正式 Supabase 或 Pages 部署。
-
-1. 先保留原本的 Git 目錄與四項部署設定。將 **V2.0.1** 完整解壓到別處，執行新版 `update.bat`。若預設路徑正確，按 Enter，再輸入 Y 並按 Enter。
-2. 開啟 Actions → ROBBIT Enterprise，選擇**新提交**。在 Set up isolated browser tests 確認 `VERSION_ID="24.04"`、Python 3.12 與 Playwright 1.56.0，再確認三個工作全部通過。直接重跑舊提交仍會使用該次的舊工作流程。
-3. 若這是首次上線，先前尚未套用的 SQL 會在第二個工作執行。若已有相同的 migration，則核對後略過。這次修正無須更換金鑰、手動執行 SQL 或為此重新還原帳本。
-
-請使用整包更新。單獨修改 `pages.yml` 會讓 PDF 來源摘要及 `release.json` 的雜湊與程式不符。
+| 現象 | 檢查方式 |
+|---|---|
+| 申請被擋、Actions 有 Auth 警告 | 核對 Email、允許新使用者註冊及 Confirm Email。修正後可直接再試，毋須重新套用交易資料。 |
+| 沒收到驗證或重設信 | 核對完整信箱、垃圾郵件、SMTP、寄信上限與 Auth 記錄。驗證信可由 App 重寄。請勿轉傳郵件連結。 |
+| 連結回到 localhost 或錯誤頁 | 確認 Site URL、Redirect URLs、路徑、結尾斜線與信件範本。修正後重新申請，使用最新信件。 |
+| 無法重設密碼 | 用一般瀏覽器從正式站申請，並在同一設定檔開啟最新連結。驗證資料最多保留 1 小時，服務端連結也可能提前過期。進入重設表單後請在 10 分鐘內完成。 |
+| 找不到待審成員 | 確認使用正式站的「申請共同管理者」且已完成驗證，再按「更新名單」。檢查是否已由其他人處理。既有帳號重複註冊不會重新排隊。 |
+| 重開時要求登入 | 確認是同一網址、同一瀏覽器或原主畫面 App，使用一般模式並允許儲存網站資料。若只因暫時斷線，先按「重新連線」。另查成員狀態、改密碼或服務撤銷紀錄。 |
 
 ### 其他狀況
 
 | 畫面 | 處理 |
 |---|---|
+| 安裝 Chromium 遇到 Ubuntu 26.04 錯誤 | 確認選到新提交的工作流程，Linux 應為 Ubuntu 24.04、Python 3.12、Playwright 1.56.0。舊提交重跑仍會沿用舊設定。 |
 | Working tree not clean | 檢查 `git status`，先保存自己修改的內容。避免直接覆蓋或清空。 |
 | Local main is ahead / diverged | 比對 `git log --oneline --left-right main...origin/main`。若上一輪已提交但推送失敗，確認原提交及遠端，再按實際情況正常推送。 |
 | Same or newer version | 相同版本不會重複提交。若只需要重跑，使用 Actions 的 Run workflow。 |

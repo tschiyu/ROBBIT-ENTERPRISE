@@ -39,8 +39,11 @@ def database():
         if not exists(select from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
         end $$;
         create schema auth;
-        create table auth.users(id uuid primary key,email_confirmed_at timestamptz);
-        insert into auth.users values('{ADMIN}',now()),('{OTHER}',now());
+        create table auth.users(id uuid primary key,email_confirmed_at timestamptz,email text,
+          confirmation_sent_at timestamptz,raw_user_meta_data jsonb, banned_until timestamptz, deleted_at timestamptz);
+        insert into auth.users(id,email_confirmed_at) values('{ADMIN}',now()),('{OTHER}',now());
+        update auth.users set confirmation_sent_at=now(), email=case when id='{ADMIN}'
+          then 'owner@example.test' else 'unassigned@example.test' end;
         create function auth.uid() returns uuid language sql stable as $$
           select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
         grant usage on schema auth to anon, authenticated;
@@ -60,6 +63,9 @@ def database():
 
 
 RPC = {
+    "rb_access": [],
+    "rb_team": [],
+    "rb_review": ["p_request", "p_action"],
     "rb_open": [],
     "rb_save": ["p_data", "p_rev", "p_restore"],
     "rb_snapshots": [],

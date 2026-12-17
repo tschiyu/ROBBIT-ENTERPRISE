@@ -32,6 +32,8 @@ UI = [
     "app.js",
     "customer.js",
     "cloud.js",
+    "accounts.js",
+    "session.js",
     "sw.js",
     "manifest.webmanifest",
     "config.js",
@@ -53,6 +55,7 @@ TOOLS = [
     "tests/model.test.js",
     "tests/storage.test.js",
     "tests/cloud.test.js",
+    "tests/accounts.test.js",
     "tests/operations.test.js",
     "tests/render.test.js",
     "tests/testdb.py",
@@ -61,7 +64,10 @@ TOOLS = [
     "tests/db_acceptance.py",
     "tests/test_release.py",
 ]
-MIGRATIONS = ["supabase/migrations/20261217000100_ledger.sql"]
+MIGRATIONS = [
+    "supabase/migrations/20261217000100_ledger.sql",
+    "supabase/migrations/20261217000200_team.sql",
+]
 FILES = sorted(SITE + DOCS + TOOLS + MIGRATIONS)
 LOCK = "release.json"
 BINARY = {".png", ".webp", ".pdf"}

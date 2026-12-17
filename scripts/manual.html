@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="UTF-8"><title>ROBBIT ENTERPRISE V2.0.1｜操作手冊</title>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><title>ROBBIT ENTERPRISE V2.1.0｜操作手冊</title>
 <style>
 @page{size:210mm 297mm;margin:0}*{box-sizing:border-box}
 :root{--pine:#194836;--ink:#19392d;--muted:#536b60;--tan:#ae5b2a;--line:#d7e0d9}
@@ -51,9 +51,14 @@ hr{border:none;border-top:1px solid var(--line);margin:21px 0}
 .formula{font-weight:700;padding:12px 16px;border-radius:9px;background:#e8f0e6;color:#23553d;line-height:1.8}
 .checklist td:first-child{white-space:normal;width:130px}.checklist td{padding:13px 12px;font-size:15px}
 #p19 code{white-space:nowrap}#p19 .checklist td{padding:9px 12px}#p4 h2{margin:12px 0 6px}#p4 .flow{margin:12px 0}#p4 aside{margin-top:10px}#p11 main>figure img{max-width:100%;max-height:365px;object-fit:contain;background:#f5f6f0}#p16 main>figure{width:628px;margin:0 auto 14px}
+.cover .screen{width:86%;margin:0 auto}.toc a{padding:7px 0}.toc{margin-top:19px}
+#p21 td:first-child{white-space:normal;width:163px}
+#p23 h2,#p26 h2{margin-top:15px}
+#p23 .split h2{margin-top:0}
+#p24 .split{margin-bottom:15px}
 </style></head><body>
 <section class="cover" data-ch="USER MANUAL"><main>
-<div class="cover-b"><div><span>ROBBIT ENTERPRISE　 /　 V2.0.1</span><h1>營運管理操作手冊</h1><p>商品與訂單　／　收款與對帳　／　版本更新</p></div><img src="shot:logo"></div>
+<div class="cover-b"><div><span>ROBBIT ENTERPRISE　 /　 V2.1.0</span><h1>營運管理操作手冊</h1><p>管理者與帳號　／　營運對帳　／　整本保存</p></div><img src="shot:logo"></div>
 <img class="screen" src="shot:dashboard">
 <div class="toc">
 <a href="#p2"><span>02</span>首次設定與上線</a><a href="#p4"><span>04</span>日後進版與 Actions</a>
@@ -61,11 +66,14 @@ hr{border:none;border-top:1px solid var(--line);margin:21px 0}
 <a href="#p10"><span>10</span>開單、收款與出貨</a><a href="#p12"><span>12</span>客戶管理與分享</a>
 <a href="#p14"><span>14</span>客戶如何查帳</a><a href="#p16"><span>16</span>財務報表與備份</a>
 <a href="#p18"><span>18</span>手機安裝與本機版</a><a href="#p19"><span>19</span>排除問題與上線驗收</a>
+<a href="#p21"><span>21</span>開放註冊與寄信設定</a><a href="#p22"><span>22</span>申請共同管理者</a>
+<a href="#p23"><span>23</span>核准、拒絕與停用</a><a href="#p24"><span>24</span>忘記密碼與重設</a>
+<a href="#p25"><span>25</span>修改密碼與維持登入</a><a href="#p26"><span>26</span>整本保存至雲端或本機</a>
 </div>
 </main></section>
 <section data-ch="首次設定　/　01"><main>
 <h1>保留舊帳本，確認雲端專案</h1>
-<p class="lead">第一次部署前完成第 2、3 頁。已完成設定的管理者，日後直接從第 4 頁開始。</p>
+<p class="lead">初次部署先看第 2、3 頁。啟用共同管理者與寄信前，請確認第 21 頁的設定。日後進版從第 4 頁開始。</p>
 <div class="flow"><div><b>舊版裝置</b>分別匯出 JSON<br>保留原始檔案</div><div><b>Supabase</b>確認管理者帳號<br>取得四項部署資料</div><div><b>GitHub</b>透過 Actions 建表<br>發布 Pages 網站</div></div>
 <h2>先保留每台裝置的資料</h2>
 <ol><li>在原本使用的網址與瀏覽器開啟「備份 → 下載完整備份」。將 JSON 另存到有存取保護的資料夾，放在 Git 工作目錄之外。</li>
@@ -102,7 +110,7 @@ supabase.com:5432/postgres?sslmode=require</pre>
 <p class="lead">適用於已有 main 與 origin 的 ROBBIT 工作目錄。新電腦先安裝 Git for Windows、Python 3.10 以上，並完成 GitHub 寫入驗證。</p>
 <ol><li>先下載最新帳本備份。將新版 ZIP 完整解壓到 Git 目錄外的新資料夾。雙擊解壓後的 <b>update.bat</b>。</li>
 <li>預設路徑正確就按 Enter，或貼入包含 .git 的工作目錄。確認畫面上的擁有者、儲存庫與 main 分支，再輸入 <b>Y</b> 並按 Enter。</li></ol>
-<pre><span class="dim">ROBBIT ENTERPRISE V2.0.1 - GitHub update</span>
+<pre><span class="dim">ROBBIT ENTERPRISE V2.1.0 - GitHub update</span>
 Git working directory
 [<b>D:\_GitHub_Owner_WorkSpace\_ROBBIT-ENTERPRISE_Github</b>]:
 <span class="dim">Origin: tschiyu/ROBBIT-ENTERPRISE
@@ -113,16 +121,16 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <div class="flow"><div><b>檢查與同步</b>驗證 ZIP、版本與手冊<br>僅允許快轉 main</div><div><b>更新檔案</b>複製發行清單<br>移除已淘汰追蹤檔</div><div><b>提交與推送</b>一般 commit、push<br>核對遠端提交編號</div></div>
 <h2>如何判斷網站已更新</h2>
 <p>Push 成功後，開啟 Actions → ROBBIT Enterprise，確認同一個 commit 的下列三個工作都成功。已登入 GitHub CLI 的電腦會自動追蹤工作，其他 Windows 電腦會嘗試開啟 Actions 網頁。</p>
-<div class="flow"><div><b>Test and package</b>程式、資料庫、瀏覽器測試和完整 ZIP</div><div><b>Prepare Pages<br>and migrate</b>檢查公開檔案、套用新 SQL、驗證 API</div><div><b>Deploy Pages</b>開啟輸出的網址，確認顯示 V2.0.1</div></div>
+<div class="flow"><div><b>Test and package</b>程式、資料庫、瀏覽器測試和完整 ZIP</div><div><b>Prepare Pages<br>and migrate</b>檢查公開檔案、套用新 SQL、驗證 API</div><div><b>Deploy Pages</b>開啟輸出的網址，確認顯示 V2.1.0</div></div>
 <aside>本版的測試環境指定為 Ubuntu 24.04。Push 成功後，仍要等 Deploy Pages 通過才算上線。若安裝 Chromium 失敗，請看第 19 頁。日常進版無須手動執行 SQL。</aside>
 </main></section>
 <section data-ch="管理者　/　登入"><main>
 <h1>登入正式帳本</h1>
 <p class="lead">從 Deploy Pages 成功後提供的 HTTPS 網址開啟。管理者使用 Email 與密碼，客戶則從各自收到的查帳連結進入。</p>
 <figure><img src="shot:login"><figcaption>圖 01　管理者入口。右上角「?」可直接開啟本手冊。</figcaption></figure>
-<ol><li>輸入第 2 頁選定的已確認帳號。系統會檢查登入身分與資料庫綁定的 UID。一般帳號即使完成登入驗證，也無法開啟帳本。</li>
+<ol><li>使用主管理者或已核准的共同管理者帳號。尚未申請請看第 22 頁，忘記密碼請看第 24 頁。</li>
 <li>有既有資料請先看第 6 頁。全新使用者可先按「體驗示範週期」熟悉介面，再按「移除示範」。雲端示範資料只保留在本次頁面。</li>
-<li>離開共用裝置前按「登出」。手機可從「更多 → 備份 → 登出」操作。管理者閒置 30 分鐘會登出，重新載入網頁也須再次登入。</li></ol>
+<li>關閉後再開可自動登入。離開共用裝置前務必按「登出」。手機可從「更多 → 管理者 → 登出」操作，詳見第 25 頁。</li></ol>
 <aside>管理者權限能查看和修改所有正式週期。請勿將帳號或登入後的裝置交給客戶。帳本登入與儲存都需要網路。</aside>
 </main></section>
 <section data-ch="管理者　/　資料移轉"><main>
@@ -245,7 +253,7 @@ Execute all steps? [y/N] <b>Y</b></pre>
 </main></section>
 <section data-ch="管理者　/　資料保護"><main>
 <h1>備份、還原與多裝置使用</h1>
-<p class="lead">每次正式帳務儲存都會寫入雲端。請定期另存 JSON，特別是在進版、整批修改與還原之前。</p>
+<p class="lead">日常編輯會寫入正式帳本。上方磁碟片可另存完整快照，詳見第 26 頁。進版或還原前請先匯出 JSON。</p>
 <figure><img src="shot:backup"><figcaption>圖 15　備份頁可看到帳本版本、更新時間、全部週期有效分享，以及最近的雲端快照。</figcaption></figure>
 <ol><li><b>下載完整備份。</b> 下載目前雲端的正式週期及商品照片，不含示範週期與客戶憑證。JSON 未加密，請保存於受保護的位置。</li>
 <li><b>建立雲端備份。</b> 輸入可辨識的名稱，例如「年節出貨前」。快照會保留當時的資料。需要回復時，先備份現況，再選正確快照按「還原」。</li>
@@ -276,7 +284,7 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <tr><td>Chromium 安裝失敗</td><td>若日誌顯示 ubuntu26.04-x64，依第 4 頁執行新版 update.bat。這一步尚未操作正式資料庫，無須更換金鑰。</td></tr>
 <tr><td>Prepare Pages and migrate 失敗</td><td>檢查四個欄位的位置、Project URL、密碼編碼、5432、已確認的 UID、Data API 與 Pages 來源。SQL 校驗不符時請找回原始 migration，不要改寫歷史。</td></tr>
 <tr><td>更新後仍見舊版</td><td>先核對 Actions 提交編號與 Deploy Pages 結果。關閉所有舊分頁與主畫面 App 後重開。未備份前請勿清除網站儲存資料。</td></tr>
-<tr><td>無法登入或資料為空</td><td>確認管理者帳號、專案與已綁定的 UID 相符。用原帳號登入後查看「備份」，若為初次移轉請依第 6 頁還原。</td></tr>
+<tr><td>無法登入或資料為空</td><td>核對主管理者 UID 或共同管理者的審核狀態。帳號問題見第 21～25 頁。初次移轉見第 6 頁。</td></tr>
 <tr><td>無法建立分享</td><td>確認使用正式雲端版、已登入、非示範週期，且該客戶有有效訂單。先重新整理帳本，再核對本期客戶識別。</td></tr>
 <tr><td>金額與預期不同</td><td>核對成交單價、數量、折扣、收取運費、已取消狀態與歷次收款。不同週期分開統計。若逾時，先重新整理避免重複入帳。</td></tr></table>
 <aside class="ok">若部署部分成功，先看是哪一步停止。資料庫交易一旦提交，不會因後續 Pages 發布失敗自動還原。修正後重跑，同一份已套用 SQL 會跳過。</aside>
@@ -286,7 +294,7 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <p class="lead">建議用兩個瀏覽器視窗，管理者使用原視窗，客戶使用無痕視窗。測試時請使用虛構名稱及金額。</p>
 <div class="flow"><div><b>管理者</b>建立兩位測試客戶<br>分別新增訂單</div><div><b>客戶 A</b>驗證對帳單<br>核對收款變化</div><div><b>管理者</b>撤銷與重新查詢<br>核對備份後再使用</div></div>
 <table class="checklist"><tr><th>檢查項目</th><th>預期結果</th></tr>
-<tr><td>01　版本</td><td>正式站出現管理者登入畫面，版本為 V2.0.1。右上角「?」可開啟同版手冊。</td></tr>
+<tr><td>01　版本</td><td>正式站登入後可見 V2.1.0。右上角「?」可開啟同版手冊。</td></tr>
 <tr><td>02　隔離</td><td>用獨立的正式測試週期建立 A 與 B。兩筆訂單使用不同商品和金額。只替 A 建立分享。勿用內建示範週期測試外部分享。</td></tr>
 <tr><td>03　權限</td><td>無痕視窗打開 A 連結。錯誤碼不顯示資料，正確碼只顯示 A 的有效訂單。沒有 B、成本、聯絡資料、內部備註與修改按鈕。</td></tr>
 <tr><td>04　收款</td><td>管理者為 A 登記部分收款。客戶按「重新整理」後，看見新增還款，未付金額等額下降。B 的款項維持不變。</td></tr>
@@ -294,13 +302,105 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <tr><td>06　收尾</td><td>清除測試前，確認是測試週期並備份。回到正式週期，核對帳務，確認所有分享對象無誤。</td></tr></table>
 <aside>本手冊使用測試帳號、虛構交易及隔離的 PostgreSQL 測試環境製作。手冊中的訂單、售價、成本與畫面日期均不代表店家的實際交易或正式站部署結果。</aside>
 </main></section>
+<section data-ch="帳號設定　 /　主管理者"><main>
+<h1>讓新成員收到驗證信</h1>
+<p class="lead">第一次啟用註冊與重設密碼時，由專案持有人確認下列設定。日後新增共同管理者，可直接在 App 審核，毋須修改 GitHub Secrets。</p>
+<div class="flow"><div><b>開放註冊</b>允許新帳號<br>要求驗證信箱</div><div><b>指定回站網址</b>使用部署結果中的<br>完整正式站網址</div><div><b>測試寄信</b>用獲授權的測試信箱<br>驗證註冊與重設連結</div></div>
+<h2>在 Supabase 的 Authentication 檢查</h2>
+<table><tr><th>設定位置</th><th>應確認的內容</th></tr>
+<tr><td>Sign In / Providers</td><td>啟用 Email、Allow new users to sign up 與 Confirm Email。關閉註冊或未要求信箱驗證時，App 會提示管理者調整。</td></tr>
+<tr><td>URL Configuration</td><td>將 Site URL 設為正式站根網址，並把同一網址加入 Redirect URLs。保留專案路徑與結尾的斜線。不要填 GitHub 原始碼頁或客戶查帳頁。</td></tr>
+<tr><td>SMTP Settings</td><td>要寄到專案團隊以外的信箱，請設定自訂 SMTP，使用寄信服務核准的寄件者、主機、連接埠及登入資料。寄信密碼只放在服務後台。</td></tr>
+<tr><td>Email Templates</td><td>註冊確認信與重設密碼信請保留預設驗證連結 <code>{{ .ConfirmationURL }}</code>。若自行更換範本，請實測連結能回到 App。</td></tr></table>
+<h2>如何取得正確的網址</h2>
+<p>GitHub → Actions → ROBBIT Enterprise → Deploy Pages，開啟結果中的網站。以該站的實際網址為準。下列為專案站範例，使用自訂網域時請改填正式網域。</p>
+<pre>https://tschiyu.github.io/ROBBIT-ENTERPRISE/</pre>
+<p>Actions 會讀取公開的 Auth 設定，對未開放註冊或未要求驗證的狀況發出警告。它無法確認 SMTP 是否送達。請用測試信箱走完第 22、24 頁的流程。</p>
+<aside>從既有雲端版升級時，保留原本的 ROBBIT_ADMIN_UID 與帳本。請勿把新成員的 UID 寫進此欄位，也不用為共同管理者建立另一個 Supabase 專案。</aside>
+</main></section>
+<section data-ch="共同管理　 /　申請人"><main>
+<h1>申請共同管理者</h1>
+<p class="lead">從正式網站的「管理者登入」下方選「申請共同管理者」。客戶查帳不需要註冊，請將專屬查帳連結與查閱碼分開提供給客戶。</p>
+<div class="split">
+<figure><img src="shot:register"><figcaption>圖 17　申請人填寫姓名、自用信箱與新密碼。</figcaption></figure>
+<div><h2>註冊與驗證</h2><ol>
+<li>填寫真實姓名與可收信的電子郵件。密碼至少 10 個字元，最多 72 個 UTF-8 位元組。重複輸入一次。</li>
+<li>按「註冊並寄送驗證信」。打開收件匣，點選最新一封信中的驗證連結。驗證完成後，即可列入待審核名單。</li>
+<li>通知現任管理者到 App 審核。核准後，用原註冊信箱與密碼登入即可使用共用帳本。</li>
+</ol><h2>收不到驗證信</h2>
+<p>先核對信箱與垃圾郵件，再選「重寄驗證信」。若仍未收到，請主管理者依第 21 頁檢查寄信服務與寄送頻率限制。</p></div>
+</div>
+<h2>登入時看見這些提示</h2>
+<table><tr><th>狀態</th><th>下一步</th></tr>
+<tr><td>尚未驗證</td><td>先完成信箱驗證。未驗證的申請不會出現在管理者的待審核名單。</td></tr>
+<tr><td>等待管理者審核</td><td>已完成信箱驗證。請管理者核對完整信箱並按「核准」。審核結果可在再次登入時確認。</td></tr>
+<tr><td>未通過或已停用</td><td>請聯絡主管理者重新確認身分。重寄驗證信、重設密碼均不會恢復權限。</td></tr></table>
+<aside>已註冊的帳號請直接登入或使用「忘記密碼」。同一信箱重複註冊無法取得額外權限。</aside>
+</main></section>
+<section data-ch="共同管理　 /　審核人"><main>
+<h1>核對完整信箱後再授權</h1>
+<p class="lead">電腦點左側「管理者」，手機點「更多 → 管理者」。按「更新名單」，確認申請人的姓名、完整信箱與申請時間。姓名由申請人自行填寫。</p>
+<figure><img src="shot:team"><figcaption>圖 18　待審核區列出已完成信箱驗證的申請。管理成員區列出目前的管理者。</figcaption></figure>
+<div class="split">
+<div><h2>核准或拒絕</h2>
+<p>透過電話或當面向當事人核對信箱。按「核准」，確認視窗中的資料和授權範圍，再按「確認核准」。不認識的申請可按「拒絕」並確認。</p>
+<p>若其他管理者已處理同一筆申請，請按「更新名單」查看結果。</p></div>
+<figure><img src="shot:approve"><figcaption>圖 19　再次確認對象與權限。</figcaption></figure>
+</div>
+<h2>停用與恢復</h2>
+<p>由主管理者在「管理成員」按「停用」並確認。伺服器將拒絕該帳號後續的帳本請求。要恢復已停用或未通過的人員，在「未通過與已停用」核對信箱，再按「恢復權限」並確認。</p>
+<aside>共同管理者可以看成本與利潤、編輯及還原整本帳、建立客戶分享，也能審核其他新申請。停用不會收回已下載資料。若有需要，請另到「備份」撤銷既有客戶分享。</aside>
+</main></section>
+<section data-ch="密碼　 /　未登入"><main>
+<h1>忘記密碼時，用信件重設</h1>
+<p class="lead">請使用能接收註冊信件的信箱，在同一台裝置、同一個瀏覽器完成。若平常使用主畫面 App，可先在一般瀏覽器開啟正式網址，再從該瀏覽器開始申請。</p>
+<div class="split">
+<figure><img src="shot:forgot"><figcaption>圖 20　按「忘記密碼？」並輸入註冊信箱。</figcaption></figure>
+<figure><img src="shot:reset"><figcaption>圖 21　通過驗證後，核對信箱並填寫新密碼。</figcaption></figure></div>
+<ol>
+<li>在登入頁按「忘記密碼？」。輸入信箱並按「寄送重設連結」。為保護帳號資訊，畫面不會透露該信箱是否已註冊。</li>
+<li>開啟最新的重設信。若郵件 App 使用內建瀏覽器，改用當初申請的瀏覽器開啟該連結。請勿轉傳或將連結貼入聊天室。</li>
+<li>畫面出現「設定新密碼」後，核對帳號並輸入兩次新密碼，按「更新密碼」。完成後，使用新密碼登入。帳號原先的審核狀態保持不變。</li>
+</ol>
+<h2>連結失效怎麼辦</h2>
+<p>重新申請後，以最後一次申請為準。網站保留短期驗證資料最多一小時。郵件連結也受服務端的有效時間限制。進入重設頁後請在 10 分鐘內完成，離開頁面或逾時後請重辦。</p>
+<aside>若已登入且記得目前密碼，可直接依第 25 頁操作。店家管理者無法透過管理成員名單讀取或替其他人設定密碼。</aside>
+</main></section>
+<section data-ch="密碼與裝置　 /　已登入"><main>
+<h1>修改自己的密碼與維持登入</h1>
+<p class="lead">正式站會在這台裝置保留登入狀態。關閉分頁、重新整理或從最近使用的 App 滑掉後，再開啟同一個 App 或相同瀏覽器即可自動驗證。</p>
+<div class="split phone">
+<figure><img src="shot:team-mobile"><figcaption>圖 22　手機點「更多 → 管理者」。</figcaption></figure>
+<div><h2>修改自己的密碼</h2>
+<ol><li>在「我的帳號」確認信箱，按「修改密碼」。也可從「備份」進入。</li>
+<li>填入目前密碼，再輸入新密碼與確認新密碼。新舊密碼必須不同。</li>
+<li>按「更新密碼」。本機會以新密碼自動重新驗證。若重驗失敗，請使用新密碼登入。其他裝置可能須重新登入。</li></ol>
+<figure><img src="shot:change"><figcaption>圖 23　修改密碼前會重新驗證目前密碼。</figcaption></figure>
+</div></div>
+<h2>如何讓這台裝置停止自動登入</h2>
+<p>從「管理者」按「登出」。同一網站與瀏覽器設定檔的其他分頁也會登出。共用裝置離開前務必操作。手機主畫面 App 和瀏覽器可能使用獨立儲存空間，請分別確認。</p>
+<aside>網路暫時中斷可等候恢復或按「重新連線」。停用權限、服務端撤銷登入、清除網站資料或無痕視窗關閉後，會需要重新驗證。客戶頁仍維持閒置 10 分鐘鎖定。</aside>
+</main></section>
+<section data-ch="整本保存　 /　雲端與本機"><main>
+<h1>按上方的磁碟片圖示保存整本帳</h1>
+<p class="lead">電腦版的磁碟片圖示位於右上方設定鈕旁。手機版位於右上角「?」左側。日常表單仍須先按「儲存」。上方保存會處理所有已儲存的週期。</p>
+<h2>雲端版　／　保存至雲端</h2>
+<figure><img src="shot:save-top"><figcaption>圖 24　「重新整理」右側的磁碟片可直接建立快照。</figcaption></figure>
+<p>按一次即可保存所有正式週期，包括商品照片、價格、客戶、訂單、收款與費用。到「備份 → 雲端快照」找「整本保存」，以時間和帳本版本辨認。自訂名稱可用「建立雲端備份」。</p>
+<figure><img src="shot:snapshots"><figcaption>圖 25　最新快照排在最上方，清單顯示最近 100 筆。還原會取代目前帳本並撤銷所有客戶分享。</figcaption></figure>
+<h2>本機版　／　保存至本機</h2>
+<figure><img src="shot:local-save"><figcaption>圖 26　本機版同一個圖示會下載這個瀏覽器的完整 JSON。</figcaption></figure>
+<p>至瀏覽器「下載」確認檔案。要移轉裝置，請在目標裝置的「備份」按「選擇 JSON 還原」，先核對帳本再確認。若雲端版也需要本機檔，可按「備份 → 下載完整備份」。</p>
+<aside>雲端保存排除示範週期。兩種保存都不包含管理者帳號、密碼、登入憑證或客戶查閱碼。JSON 含商業資料，請勿放進公開儲存庫。若版本衝突，請先重新整理並核對資料。</aside>
+</main></section>
+
 <script>
 const pages=[...document.querySelectorAll('section')];
 pages.forEach((p,i)=>{
  const num=String(i+1).padStart(2,'0');
  p.id='p'+(i+1);
  p.insertAdjacentHTML('afterbegin',`<header><b>ROBBIT ENTERPRISE</b><span>${p.dataset.ch}</span></header>`);
- p.insertAdjacentHTML('beforeend',`<footer><a href="#p1">ROBBIT　 /　 V2.0.1　　返回目錄</a><strong>${num}　 /　 ${pages.length}</strong></footer>`);
+ p.insertAdjacentHTML('beforeend',`<footer><a href="#p1">ROBBIT　 /　 V2.1.0　　返回目錄</a><strong>${num}　 /　 ${pages.length}</strong></footer>`);
 });
 </script>
 </body></html>

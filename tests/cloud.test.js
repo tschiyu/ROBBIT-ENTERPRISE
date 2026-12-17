@@ -11,7 +11,11 @@ test('only HTTPS Supabase URLs and public keys', () => {
     url + '/rpc',
   ])
     assert.throws(() => new Cloud(host, key));
-  for (const bad of ['', 'sb_secret_test', 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.xx'])
+  for (const bad of [
+    '',
+    'sb_secret_test',
+    'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.xx',
+  ])
     assert.throws(() => new Cloud(url, bad));
 });
 test('independent link and access code are both needed', async () => {
@@ -30,14 +34,19 @@ test('manager session, read-only request, no credential caching, logout', async 
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     requests.push({ url, options });
     if (url.includes('/auth/v1/token'))
-      return Response.json({ user: { id: 'u1', email: 'test@example.test' }, access_token: 'token' });
+      return Response.json({
+        user: { id: 'u1', email: 'test@example.test' },
+        access_token: 'token',
+      });
+    if (url.endsWith('rb_access')) return Response.json({ role: 'owner' });
     if (url.endsWith('rb_open'))
       return Response.json({
         state: { schema: 1, active: null, cycles: [] },
         meta: { revision: 0 },
         links: [],
       });
-    if (url.endsWith('rb_save')) return Response.json({ message: 'REVISION_CONFLICT' }, { status: 400 });
+    if (url.endsWith('rb_save'))
+      return Response.json({ message: 'REVISION_CONFLICT' }, { status: 400 });
     return Response.json([]);
   });
   const cl = new Cloud(url, key);
@@ -47,9 +56,9 @@ test('manager session, read-only request, no credential caching, logout', async 
   await assert.rejects(cl.save(d.state, 0), /其他裝置/);
   await cl.statement('a'.repeat(64));
   assert.equal(requests[1].options.headers.Authorization, 'Bearer token');
-  assert.equal(requests[3].options.headers.Authorization, undefined);
-  assert.equal(requests[3].options.cache, 'no-store');
-  assert.deepEqual(Object.keys(JSON.parse(requests[3].options.body)), ['p_proof']);
+  assert.equal(requests[4].options.headers.Authorization, undefined);
+  assert.equal(requests[4].options.cache, 'no-store');
+  assert.deepEqual(Object.keys(JSON.parse(requests[4].options.body)), ['p_proof']);
   cl.logout();
   await assert.rejects(cl.list());
 });

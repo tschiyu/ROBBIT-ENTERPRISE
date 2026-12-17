@@ -1,11 +1,11 @@
 """Exercise real browser UI and PostgreSQL. Only Supabase Auth and HTTP gateway are simulated."""
 
-import json, os, sys, threading
+import json, os, sys, threading, base64, hashlib, secrets, tempfile
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 from testdb import ADMIN, OTHER, ROOT, database, call, sample
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 
 BASE_HOST = "https://mockrobbitvtestabcde.supabase.co"
 CONFIG = {"url": BASE_HOST, "key": "sb_publishable_fake_0000000000000000"}
@@ -28,7 +28,113 @@ class Site(SimpleHTTPRequestHandler):
             super().do_GET()
 
 
-def endpoint(db, calls):
+class AuthMail:
+    """In-memory Auth and inbox fixtures. Only generated example.test addresses are accepted."""
+
+    mail = "mia@example.test"
+    uid = "00000000-0000-4000-8000-000000000003"
+
+    def __init__(self, db, url):
+        self.db = db
+        self.url = url
+        self.confirmed = False
+        self.password = None
+        self.challenge = None
+        self.resent = False
+        self.tokens = {}
+        self.refreshes = 0
+        self.fail_refresh = False
+
+    def confirm(self):
+        self.db(f"update auth.users set email_confirmed_at=now() where id='{self.uid}';")
+        self.confirmed = True
+        return self.url + "#type=signup&access_token=" + self.uid + "&refresh_token=fixture"
+
+    def route(self, req, reply, path, query, body, who):
+        def session(uid, email):
+            refresh = "fixture-only-" + secrets.token_hex(24)
+            self.tokens[refresh] = (uid, email)
+            return reply(
+                dict(
+                    access_token=uid,
+                    refresh_token=refresh,
+                    expires_in=3600,
+                    user=dict(id=uid, email=email),
+                )
+            )
+
+        if path == "/settings":
+            assert req.method == "GET"
+            return reply(
+                {"disable_signup": False, "mailer_autoconfirm": False, "external": {"email": True}}
+            )
+        if path in ("/signup", "/recover", "/resend"):
+            assert req.method == "POST" and query["redirect_to"] == [self.url]
+            assert body["email"] == self.mail
+        if path == "/signup":
+            assert body["data"] == {"robbit_name": "林怡安", "robbit_application": "team-v1"}
+            self.password = body["password"]
+            meta = json.dumps(body["data"], ensure_ascii=False).replace("'", "''")
+            self.db(f"""insert into auth.users(id,email,confirmation_sent_at,raw_user_meta_data)
+             values('{self.uid}','{self.mail}',now(),'{meta}');""")
+            return reply({"id": self.uid})
+        if path == "/resend":
+            assert body["type"] == "signup"
+            self.resent = True
+            return reply({})
+        if path == "/recover":
+            assert body["code_challenge_method"] == "s256"
+            self.challenge = body["code_challenge"]
+            return reply({})
+        if path == "/token":
+            if query["grant_type"] == ["refresh_token"]:
+                if self.fail_refresh:
+                    return reply(dict(message="unavailable"), 503)
+                previous = self.tokens.pop(body["refresh_token"], None)
+                if not previous:
+                    return reply(dict(error_code="refresh_token_not_found"), 400)
+                self.refreshes += 1
+                return session(*previous)
+            if query["grant_type"] == ["pkce"]:
+                actual = (
+                    base64.urlsafe_b64encode(
+                        hashlib.sha256(body["code_verifier"].encode()).digest()
+                    )
+                    .decode()
+                    .rstrip("=")
+                )
+                if actual != self.challenge or body["auth_code"] != "demo-reset":
+                    return reply({"error_code": "flow_state_expired"}, 400)
+                self.challenge = None
+                return session(self.uid, self.mail)
+            assert query["grant_type"] == ["password"]
+            email = body["email"]
+            if email == self.mail:
+                if not self.confirmed:
+                    return reply({"error_code": "email_not_confirmed"}, 400)
+                if self.password != body["password"]:
+                    return reply({"error_code": "invalid_credentials"}, 400)
+                return session(self.uid, email)
+            return session(ADMIN if email == "owner@example.test" else OTHER, email)
+        if path == "/user":
+            assert who == self.uid
+            if req.method == "PUT":
+                assert body.get("current_password", self.password) == self.password
+                self.password = body["password"]
+            else:
+                assert req.method == "GET"
+            return reply(
+                dict(id=self.uid, email=self.mail, email_confirmed_at="2026-12-17T00:00:00Z")
+            )
+        if path == "/logout":
+            assert query["scope"][0] in ("local", "global")
+            if query["scope"] == ["global"]:
+                self.tokens = {k: v for k, v in self.tokens.items() if v[0] != who}
+            return reply({})
+        raise AssertionError(path)
+
+
+def endpoint(db, calls, auth):
     def serve(route):
         req = route.request
         path = urlsplit(req.url).path
@@ -43,16 +149,20 @@ def endpoint(db, calls):
 
         if req.method == "OPTIONS":
             return reply({})
-        assert req.method == "POST" and req.headers.get("apikey") == CONFIG["key"]
-        body = req.post_data_json
-        if path == "/auth/v1/token":
-            uid = ADMIN if body.get("email") == "owner@example.test" else OTHER
-            return reply(dict(access_token=uid, expires_in=3600, user=dict(id=uid, email=body["email"])))
-        if path == "/auth/v1/logout":
-            return reply({})
-        assert path.startswith("/rest/v1/rpc/")
+        assert req.headers.get("apikey") == CONFIG["key"]
+        body = req.post_data_json if req.post_data else {}
+        who = req.headers.get("authorization", "").removeprefix("Bearer ") or None
+        if path.startswith("/auth/v1/"):
+            return auth.route(
+                req,
+                reply,
+                path.removeprefix("/auth/v1"),
+                parse_qs(urlsplit(req.url).query),
+                body,
+                who,
+            )
+        assert req.method == "POST" and path.startswith("/rest/v1/rpc/")
         fn = path.split("/")[-1]
-        who = req.headers.get("authorization", "").replace("Bearer ", "") or None
         calls.append(fn)
         try:
             value = call(db, fn, body, who)
@@ -78,9 +188,26 @@ def endpoint(db, calls):
     return serve
 
 
+def stored_credentials(page):
+    return page.evaluate("""()=>new Promise((yes,no)=>{
+      const req=indexedDB.open('robbit-device-session-v1');
+      req.onsuccess=()=>{
+        const db=req.result;
+        const q=db.transaction('sessions').objectStore('sessions').getAll();
+        q.onsuccess=()=>{
+          for (const row of q.result) {
+            if(row.key.extractable||row.key.algorithm.name!=='AES-GCM'||!(row.data instanceof ArrayBuffer)||row.refresh||row.token)no('unexpected credential');
+          }
+          db.close(); yes(q.result.length)
+        }
+      }
+    })""")
+
+
 def exercise(db, browser, url, out):
     errors = []
     calls = []
+    auth = AuthMail(db, url)
 
     def new():
         ctx = browser.new_context(
@@ -90,7 +217,7 @@ def exercise(db, browser, url, out):
             service_workers="block",
             device_scale_factor=1.25 if out else 1,
         )
-        ctx.route(BASE_HOST + "/**", endpoint(db, calls))
+        ctx.route(BASE_HOST + "/**", endpoint(db, calls, auth))
         page = ctx.new_page()
         page.set_default_timeout(6000)
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -120,11 +247,30 @@ def exercise(db, browser, url, out):
 
     def width(p, w, h=875):
         p.set_viewport_size(dict(width=w, height=h))
-        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), (p.url.split("#")[0], w)
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), (
+            p.url.split("#")[0],
+            w,
+        )
 
     def close(p):
         button(p.locator("dialog"), "關閉").click()
 
+    if out:
+        local = new()
+        local.route(
+            url + "config.js",
+            lambda route: route.fulfill(
+                status=200,
+                body="export const config = null;",
+                content_type="application/javascript",
+            ),
+        )
+        local.goto(url)
+        expect(local.locator(".onboarding")).to_be_visible()
+        button(local, "體驗示範週期").click()
+        expect(local.locator(".demo-banner")).to_be_visible()
+        shot("local-save", local, ".top")
+        local.close()
     admin = new()
     admin.goto(url)
     expect(admin.locator("#login-form")).to_be_visible()
@@ -166,7 +312,9 @@ def exercise(db, browser, url, out):
     close(admin)
     nav("商品")
     shot("products", admin)
-    admin.locator(".product").filter(has_text="古早味花生糖").locator("[data-act=product-edit]").click()
+    admin.locator(".product").filter(has_text="古早味花生糖").locator(
+        "[data-act=product-edit]"
+    ).click()
     width(admin, 1370, 1320)
     shot("product", admin, "dialog")
     close(admin)
@@ -185,7 +333,9 @@ def exercise(db, browser, url, out):
     shot("create-order", admin, "dialog")
     close(admin)
     width(admin, 1370, 910)
-    row = admin.locator(".order-table tr").filter(has_text="森野商行").filter(has_text="未出貨").first
+    row = (
+        admin.locator(".order-table tr").filter(has_text="森野商行").filter(has_text="未出貨").first
+    )
     row.locator("[data-act=order-detail]").click()
     shot("detail", admin, "dialog")
     button(admin, "編輯訂單").click()
@@ -217,7 +367,17 @@ def exercise(db, browser, url, out):
     shot("share", admin, "dialog")
     close(admin)
     nav("備份")
+    button(admin, "保存至雲端").click()
+    expect(admin.locator("#content")).to_contain_text("整本保存")
+    snap = call(db, "rb_snapshots")[0]
+    assert "整本保存" in snap["label"]
+    assert call(db, "rb_snapshot", {"p_id": snap["id"]}) == call(db, "rb_open")["state"]
     shot("backup", admin)
+    shot("save-top", admin, ".top")
+    shot("snapshots", admin, "#content .panel:has(h2:text-is('雲端快照'))")
+    for w in (320, 390, 700, 701, 750, 960, 1024, 1370):
+        width(admin, w, 910)
+        expect(button(admin, "保存至雲端")).to_have_count(1)
     for key in ["商品", "訂單", "財務", "客戶", "週期", "備份"]:
         nav(key)
         for w in (320, 360, 390, 768):
@@ -241,6 +401,7 @@ def exercise(db, browser, url, out):
     expect(viewer.locator(".viewer")).to_contain_text("森野商行")
     for secret in ["星禾工作室", "海岸小舖", "private", "成本", "備註", "刪除", "編輯", "轉帳末碼"]:
         expect(viewer.locator("body")).not_to_contain_text(secret)
+    assert not viewer.locator("[data-act=quick-save]").count()
     assert viewer.evaluate("localStorage.length+sessionStorage.length") == 0
     assert not viewer.evaluate("indexedDB.databases()")
     for size in (320, 360, 390, 768, 1440):
@@ -269,7 +430,9 @@ def exercise(db, browser, url, out):
     assert not viewer.locator(".receipt").count()
     # A stale copy of the ledger must not overwrite a concurrent save.
     fresh = call(db, "rb_open")
-    call(db, "rb_save", dict(p_data=fresh["state"], p_rev=fresh["meta"]["revision"], p_restore=False))
+    call(
+        db, "rb_save", dict(p_data=fresh["state"], p_rev=fresh["meta"]["revision"], p_restore=False)
+    )
     button(admin, "+ 週期").click()
     admin.locator("[name=name]").fill("過期寫入")
     button(admin, "儲存").click()
@@ -278,7 +441,154 @@ def exercise(db, browser, url, out):
     nav("總覽")
     button(admin, "重新整理").click()
     expect(admin.locator(".side-foot")).to_contain_text("雲端帳本 · 4")
+    # New team flow. Auth and inbox are simulated, all business decisions use real PostgreSQL.
+    applicant = new()
+    applicant.goto(url)
+    button(applicant, "申請共同管理者").click()
+    for w in (320, 360, 390, 768, 1370):
+        width(applicant, w, 940)
+    applicant.locator("[name=displayName]").fill("林怡安")
+    applicant.locator("[name=email]").fill(auth.mail)
+    shot("register", applicant, ".login-body")
+
+    def passwords(p, password, container="#login-form", again=None):
+        p.locator(container + " [name=password]").fill(password)
+        p.locator(container + " [name=again]").fill(again or password)
+        p.locator(container + " [type=submit]").click()
+
+    def sign_in(p, password):
+        p.locator("#login-form [name=email]").fill(auth.mail)
+        p.locator("#login-form [name=password]").fill(password)
+        p.locator("#login-form [type=submit]").click()
+
+    def feedback(p, text):
+        expect(p.locator("#login-info")).to_contain_text(text)
+
+    old = "Temporary-2026"
+    changed = "Updated-test-123"
+    reset = "Recovered-test-456"
+    passwords(applicant, old, again="mismatch")
+    feedback(applicant, "不一致")
+    passwords(applicant, old)
+    feedback(applicant, "信箱可註冊")
+    sign_in(applicant, old)
+    feedback(applicant, "尚未驗證")
+    button(applicant, "重寄驗證信").click()
+    button(applicant.locator("#login-form"), "重寄驗證信").click()
+    feedback(applicant, "尚待驗證")
+    assert auth.resent and call(db, "rb_team")["members"] == []
+    applicant.goto(auth.confirm())
+    feedback(applicant, "信箱已驗證")
+    assert "#" not in applicant.url
+    sign_in(applicant, old)
+    feedback(applicant, "等待管理者審核")
+    assert not applicant.locator(".sidebar").count()
+    shot("pending", applicant, ".login-body")
+    nav("管理者")
+    expect(admin.locator(".team-panel").first).to_contain_text(auth.mail)
+    for w in (320, 360, 390, 768, 1370):
+        width(admin, w, 960)
+    shot("team", admin, "#content")
+
+    def decide(action, screenshot=False):
+        button(admin.locator(".team-row").filter(has_text=auth.mail), action).click()
+        if screenshot:
+            shot("approve", admin, "dialog")
+        button(admin.locator("dialog"), "確認" + action).click()
+        expect(admin.locator("dialog")).not_to_be_visible()
+
+    decide("核准", True)
+    expect(admin.locator("[data-act=team-revoke]")).to_be_visible()
+    shot("active-team", admin, "#content")
+    sign_in(applicant, old)
+    expect(applicant.locator("#cycle-picker option")).to_have_text("冬季禮盒預購")
+    expect(applicant.locator(".brand")).to_contain_text("共同管理者")
+    width(applicant, 390, 844)
+    button(applicant, "更多").click()
+    button(applicant.locator("dialog"), "管理者").click()
+    expect(applicant.locator(".team-panel").first).to_be_visible()
+    assert not applicant.locator("[data-act=team-revoke]").count()
+    shot("team-mobile", applicant)
+    width(applicant, 1370, 910)
+    button(applicant, "修改密碼").click()
+    shot("change", applicant, "dialog")
+    applicant.locator("[name=current]").fill("incorrect-password")
+    passwords(applicant, changed, "#modal-form")
+    expect(applicant.locator(".form-error")).to_contain_text("密碼錯誤")
+    applicant.locator("[name=current]").fill(old)
+    passwords(applicant, changed, "#modal-form")
+    expect(applicant.locator("#toast")).to_contain_text("密碼已更新")
+    expect(applicant.locator(".sidebar")).to_be_visible()
+    applicant.reload()
+    expect(applicant.locator(".brand")).to_contain_text("共同管理者")
+    button(applicant.locator(".sidebar"), "登出").click()
+    expect(applicant.locator("#login-form")).to_be_visible()
+    sign_in(applicant, old)
+    feedback(applicant, "密碼錯誤")
+    sign_in(applicant, changed)
+    expect(applicant.locator(".sidebar")).to_be_visible()
+    decide("停用")
+    expect(admin.locator("[data-act=team-restore]")).to_be_visible()
+    button(applicant, "重新整理").click()
+    feedback(applicant, "沒有管理權限")
+    assert "森野商行" not in applicant.content()
+    sign_in(applicant, changed)
+    feedback(applicant, "已停用")
+    button(applicant, "忘記密碼？").click()
+    shot("forgot", applicant, ".login-body")
+    button(applicant, "寄送重設連結").click()
+    feedback(applicant, "將收到重設連結")
+    assert auth.challenge
+    assert auth.mail not in applicant.evaluate("JSON.stringify(localStorage)")
+    other = new()
+    other.goto(url + "?code=demo-reset")
+    feedback(other, "瀏覽器不同")
+    assert "?" not in other.url and not other.locator("[name=again]").count()
+    resetter = applicant.context.new_page()
+    resetter.goto(url + "?code=demo-reset")
+    expect(resetter.locator(".auth-reset")).to_be_visible()
+    assert resetter.url == url
+    shot("reset", resetter, ".login-body")
+    passwords(resetter, reset)
+    feedback(resetter, "密碼已更新")
+    assert resetter.evaluate("localStorage.length+sessionStorage.length") == 0
+    resetter.goto(url + "?code=demo-reset")
+    feedback(resetter, "連結已失效")
+    sign_in(resetter, reset)
+    feedback(resetter, "已停用")
+    decide("恢復權限")
+    expect(admin.locator("[data-act=team-revoke]")).to_be_visible()
+    sign_in(resetter, reset)
+    expect(resetter.locator("#cycle-picker option")).to_have_text("冬季禮盒預購")
+    button(resetter.locator(".sidebar"), "登出").click()
+    assert auth.password == reset
+    print(
+        "PASS registration, resend, verification, pending, approval, mobile, current password, forced logout, suspension, PKCE email reset in new tab, invalid browser, replay rejection, restore."
+    )
+
+    # A suspended session must not revive on a subsequent reload.
+    assert auth.refreshes > 0
+    assert "fixture-only-" not in admin.evaluate("JSON.stringify(localStorage)")
+    assert "owner@example.test" not in admin.evaluate("JSON.stringify(localStorage)")
+    assert stored_credentials(admin) == 1
+    auth.fail_refresh = True
+    admin.reload()
+    expect(admin.locator("#reconnect")).to_be_visible()
+    assert "森野商行" not in admin.content()
+    auth.fail_refresh = False
+    button(admin, "重新連線").click()
+    expect(admin.locator(".sidebar")).to_be_visible()
+    sibling = admin.context.new_page()
+    sibling.goto(url)
+    expect(sibling.locator("#cycle-picker option")).to_have_text("冬季禮盒預購")
     button(admin.locator(".sidebar"), "登出").click()
+    expect(sibling.locator("#login-form")).to_be_visible()
+    sibling.reload()
+    expect(sibling.locator("#login-form")).to_be_visible()
+    assert stored_credentials(admin) == 0
+    print(
+        "PASS encrypted device credential, network retry, same-device logout and verified whole-book cloud snapshot."
+    )
     expect(admin.locator("#login-form")).to_be_visible()
     assert "森野商行" not in admin.content()
     assert admin.evaluate("localStorage.length+sessionStorage.length") == 0
@@ -288,6 +598,53 @@ def exercise(db, browser, url, out):
     )
 
 
+def restart_checks(pw, db, url):
+    # Close the browser process entirely, preserving only the on-disk browser profile.
+    auth = AuthMail(db, url)
+    calls = []
+    with tempfile.TemporaryDirectory() as profile:
+
+        def boot():
+            ctx = pw.chromium.launch_persistent_context(
+                profile,
+                executable_path=os.environ.get("ROBBIT_CHROMIUM"),
+                args=["--no-sandbox", "--disable-gpu"],
+                locale="zh-TW",
+                service_workers="block",
+            )
+            ctx.route(BASE_HOST + "/**", endpoint(db, calls, auth))
+            page = ctx.pages[0] if ctx.pages else ctx.new_page()
+            page.goto(url)
+            return ctx, page
+
+        ctx, page = boot()
+        page.locator("[name=email]").fill("owner@example.test")
+        page.locator("[name=password]").fill("test-only")
+        page.locator("#login-form button").click()
+        expect(page.locator(".sidebar")).to_be_visible()
+        assert stored_credentials(page) == 1
+        ctx.close()
+        ctx, page = boot()
+        expect(page.locator(".sidebar")).to_be_visible()
+        assert auth.refreshes == 1
+        assert page.locator("#login-form").count() == 0
+        ctx.close()
+        ctx, page = boot()
+        expect(page.locator(".sidebar")).to_be_visible()
+        assert auth.refreshes == 2
+        page.locator(".sidebar").get_by_role("button", name="登出").click()
+        expect(page.locator("#login-form")).to_be_visible()
+        ctx.close()
+        ctx, page = boot()
+        expect(page.locator("#login-form")).to_be_visible()
+        assert auth.refreshes == 2
+        assert "森野商行" not in page.content()
+        ctx.close()
+        print(
+            "PASS two Chromium process restarts, refresh rotation and explicit sign-out survive another restart."
+        )
+
+
 if __name__ == "__main__":
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else None
     with database() as db, sync_playwright() as pw, ThreadingHTTPServer(
@@ -295,10 +652,14 @@ if __name__ == "__main__":
     ) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(
-            executable_path=os.environ.get("ROBBIT_CHROMIUM"), args=["--no-sandbox", "--disable-gpu"]
+            executable_path=os.environ.get("ROBBIT_CHROMIUM"),
+            args=["--no-sandbox", "--disable-gpu"],
         )
         try:
             exercise(db, browser, "http://127.0.0.1:" + str(server.server_port) + "/", path)
         finally:
             browser.close()
+        try:
+            restart_checks(pw, db, "http://127.0.0.1:" + str(server.server_port) + "/")
+        finally:
             server.shutdown()

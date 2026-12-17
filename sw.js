@@ -1,4 +1,4 @@
-const CACHE = 'robbit-v2.0.1';
+const CACHE = 'robbit-v2.1.0';
 const FILES = [
   './',
   './index.html',
@@ -12,6 +12,8 @@ const FILES = [
   './model.js',
   './storage.js',
   './cloud.js',
+  './accounts.js',
+  './session.js',
   './manifest.webmanifest',
   './assets/logo.webp',
   './assets/icon-180.png',
