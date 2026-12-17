@@ -9,3 +9,7 @@ ROBBIT_backup_*.json
 
 __pycache__/
 *.pyc
+*.zip
+*.local
+_site/
+manual-shots/

@@ -1,160 +1,81 @@
-# ROBBIT ENTERPRISE V1.1.0
+# ROBBIT ENTERPRISE V2.0.0
 
-適合年節預購、零食批發與零售的 **個人營運管理 PWA**。使用原生 HTML、CSS、JavaScript，無第三方前端依賴；桌機、手機皆可使用。品牌 Logo 由使用者提供，圖示 192 / 512 / Apple Touch 尺寸均由原圖生成。
+適合年節預購、批發與零售的訂單及收款管理工具。電腦和手機共用正式帳本。店家可按週期管理商品、價格、客戶及利潤，並把個別客戶的對帳單分享給本人查閱。
 
-## V1.1 重點改版
+[圖解操作手冊](UserManual.pdf) · [設定與進版](DEPLOYMENT.md) · [本版更新](RELEASE_NOTE.md) · [驗證結果](TEST_REPORT.md)
 
-- 新版品牌化儀表板、四項營運待辦、最近銷售日起至多 14 天銷售圖、收款進度及近期訂單。
-- 手機底部五項主選單（總覽／商品／訂單／財務／更多）；在更多可開啟客戶、週期及備份。行動版訂單／客戶採卡片式排列，桌機保留表格。
-- 商品照片卡、成本提示、各類售價、單件價差、低庫存提醒、搜尋與排序。
-- 訂單新增時可一次登記首筆收款；支援付款、出貨、起訖日與搜尋組合篩選；可匯出篩選結果。
-- 獨立且可移除的示範週期（同時最多一個，虛構資料；不會上傳至 Supabase），避免混入正式營運週期。
-- V1.0 的 schema 1 與 IndexedDB 名稱保留；新增本機 revision，防止兩個 V1.1 頁籤互相覆寫，以及原子化還原快照。
-- PWA 版本一致的離線快取；表單內直接顯示錯誤。封存週期隱藏主要編輯入口。
-- 新增 `start-local.bat`，另附瀏覽器驗收腳本及獨立 GitHub Actions Browser acceptance tests。
+## 選擇使用方式
 
-## 1. 功能
+| | 正式雲端站 | 本機獨立版 | 客戶對帳頁 |
+|---|---|---|---|
+| 開啟方式 | GitHub Pages 網址 | 解壓後執行 `start-local.bat` | 店家提供的完整連結 |
+| 身分 | 一位指定管理者登入 | 受信任電腦的瀏覽器 | 專屬連結及 16 碼查閱碼 |
+| 資料 | Supabase 正式帳本，寫入時核對版本 | 當前瀏覽器的 IndexedDB | 每次由伺服器查詢該客戶的本期有效訂單 |
+| 可做的事 | 營運、分享、備份與還原 | 營運、JSON 備份與離線操作 | 查閱、重新整理、鎖定 |
+| 需要網路 | 是 | 初次快取完成後可離線 | 是 |
 
-- 營運週期：自訂活動名稱與日期；切換、複製商品及價格、封存/重新開啟、刪除（須輸入名稱確認）。
-- 商品：SKU、規格、成本、包裝成本、零售/批發/廠商價、自訂價格類別、商品照片（可從相簿選擇並壓縮）、選擇性數量追蹤。
-- 訂單：多品項、客戶、日期、成交單價及成本快照、折扣、收取運費、實際出貨成本、出貨狀態、取消/恢復。
-- 客戶與收款：聯絡方式、預設價格、未收/部分收款/已收清，多次收款、日期與付款方式、應收明細。
-- 財務：活動損益、已知成本、毛利、營業淨利、應收帳款、商品排名、客戶帳款及其他營業費用。
-- 報表：UTF-8 BOM 的 Excel 相容 CSV（商品資料、週期損益、商品銷售、客戶帳款、訂單、品項、收款、費用），瀏覽器列印/儲存 PDF。
-- 本機：IndexedDB 自動儲存、匯出全週期 JSON、驗證後還原與一次還原前快照。
-- 雲端：Supabase Email/Password 登入、私人版本快照、顯示備份清單、手動保存/還原。
-- PWA：手機加入主畫面、Service Worker 離線快取與更新檢查。
+正式站不會先在畫面載入帳本再要求登入。帳號經 Supabase Auth 驗證後，資料庫仍會核對管理者 UID。本機版無登入保護，僅適合自己的裝置。
 
-## 2. Windows 本機執行
+## 初次上線
 
-1. 安裝 Node.js 22+（只供自動測試；App 不需要 Node 建置）及 Python 3；亦可使用任意靜態 HTTP 伺服器。
-2. 解壓 ZIP，開啟 PowerShell，切換至包含 index.html、package.json 的根目錄。
-3. 可雙擊 `start-local.bat`；或手動啟動（下方二選一）：
+1. **保留原始資料。** 在每台舊裝置從「備份 → 下載完整備份」取得 JSON，保存到 Git 目錄外。各裝置若有差異，先確定哪份為主檔。關閉舊版頁籤。
+2. **綁定既有專案。** 沿用 ROBBIT 專用的 Supabase，確認管理者 Email 已驗證。要保留舊快照，請使用原帳號的 UID。GitHub 設定 Pages 來源為 GitHub Actions。
+3. **設定四個欄位。** 在 GitHub Repository → Settings → Secrets and variables → Actions，把 `SUPABASE_URL`、`SUPABASE_PUBLISHABLE_KEY` 放入 Variables，把 `SUPABASE_DB_URL`、`ROBBIT_ADMIN_UID` 放入 Secrets。取得方式與連線範例見 [部署文件](DEPLOYMENT.md)。
+4. **發布程式。** 已有專案使用下方進版流程。Actions 會測試、套用尚未執行的資料庫變更，通過後才發布 Pages。無須手動執行 SQL。
+5. **確認帳本。** 登入正式網址，從「備份」還原選定的 JSON 或原帳號的雲端快照。若同一來源保留舊資料，可按「下載此裝置舊資料」先取回。還原會覆蓋全帳本、儲存還原前快照，並撤銷所有客戶分享。請先核對本期營收、已收與未收。
 
-```powershell
-py -m http.server 8080
+## 每次進版
+
+解壓完整 ZIP 到 Repository **以外**的新資料夾。Windows 先安裝 [Git](https://git-scm.com/downloads/win) 與 [Python 3.10 以上](https://www.python.org/downloads/windows/)，完成 GitHub 認證並具備推送工作流程的權限。
+
+1. 雙擊新版 `update.bat`。下列預設路徑正確時直接按 Enter，或輸入本機 Git 工作目錄。
+2. 確認 origin 及 main 分支後，輸入一次 `Y`。工具會快轉同步、核對版本與手冊、更新清單內檔案、清理已淘汰檔、commit、一般 push，再核對遠端提交。
+3. 查看 Actions → ROBBIT Enterprise。已登入 GitHub CLI 時會自動追蹤同一提交的執行結果。其他情況下 Windows 會嘗試開啟 Actions 網頁。以 **Deploy Pages 成功**判定上線完成。
+4. 在「備份 → 檢查 App 更新」檢查版本，關閉所有舊分頁後重開。按右上角 **?** 開啟當版 PDF。
+
+```text
+D:\_GitHub_Owner_WorkSpace\_ROBBIT-ENTERPRISE_Github
 ```
 
-若 Python 命令為 python：
+例行發布只需更新 GitHub。帳號、密碼、金鑰、方案、專案暫停與容量仍由服務管理者處理。已推送的版本若只是設定錯誤，修正後到 Actions 重跑同一版即可。
+
+## 日常作業
+
+| 頁面 | 操作重點 |
+|---|---|
+| 總覽 | 依營運週期查看營收、收款、應收及淨利。點待辦快速篩出待收款、待出貨、待補成本或低庫存。 |
+| 週期 | 設定起訖日，選空白、七項參考商品或複製正式週期商品與定價。複製不帶入庫存數量、訂單與客戶。可封存及重新開啟。 |
+| 商品 | 設定 SKU、規格、成本、包裝、照片、定價及可供數量。可增加價格類別。剩餘 ≤ 5 件會提示，允許確認後超量接單。 |
+| 客戶 | 依未收金額排序，可搜尋、直接開單、查帳、分享或重發。手機從「更多」開啟。 |
+| 訂單 | 可多品項及快速新增客戶。支援首款、分次收款、出貨、交付、取消與恢復。可依單號、日期與狀態篩選後匯出。 |
+| 財務 | 追蹤銷售、成本、毛利、淨利與費用。支援 CSV 和瀏覽器列印／另存 PDF。 |
+| 備份 | 下載 JSON、雲端快照、管理全部週期有效分享、還原、檢查更新及登出。 |
+
+**收款試算**　兩件單價 200 元，三件單價 230 元，折扣 50 元，未收運費時總額為 1,040 元。收到 100 元後，餘額為 940 元。新增訂單的首款以當天入帳，其他日期請另行登記。
+
+## 分享給客戶
+
+1. 選擇正式週期 → 客戶 → 分享。核對識別碼、訂單與聯絡方式。選 1、7、30 或 90 天。
+2. 按「建立分享」。將連結和查閱碼分開交給收件人。關閉後無法重新查出原碼，按「重新發行」可使舊組合失效。
+3. 客戶打開完整連結並輸入查閱碼，即可查看自己的有效訂單、商品、成交單價、折扣、運費、出貨狀態、已付／未付與還款日期、方式、金額。不提供成本、利潤、其他客戶、電話、備註或修改入口。
+4. 新訂單和收款儲存後，客戶可按「重新整理」。前景頁約每分鐘重新查詢。從「備份 → 有效分享」可撤銷。改客戶名稱或聯絡方式、刪除相關資料或還原整份帳本也會停用對應授權。
+
+這是持有連結及查閱碼即可使用的授權，無法辨認實際持有人。兩者若一起外流，請立即撤銷。撤銷會阻擋後續查詢，無法收回截圖或已閱讀內容。客戶頁不支援付款或退款。請避免在品名、規格、客戶名稱中填寫內部資訊。
+
+## 財務與資料邊界
+
+- 金額按新臺幣儲存至分，數量為整數。訂單總額為品項小計減折扣再加收取運費。應收為有效訂單總額減已收。
+- 毛利為營收減成交商品成本與實際出貨成本。營業淨利再扣其他費用。空白成本代表未知，未補齊時暫不計算利潤。調整商品卡不會更動歷史訂單快照。
+- 取消前請先核對已收款及退款事實。移除收款只更正記錄。取消訂單不計營收、應收與庫存。本工具不辦理支付、開發票或稅務申報。
+- 雲端採整份帳本版本檢查。多裝置切換時請先「重新整理」。寫入衝突會停止，不會自動合併。伺服器限制帳本的 JSONB 文字大小為 16 MiB，請留意商品照片與服務流量。照片最長邊縮至 720 px。
+- 雲端登入資料保留於頁面記憶體。管理者閒置 30 分鐘登出，客戶閒置 10 分鐘鎖定。雲端示範週期不寫入帳本或備份。JSON 包含未加密的商業資料，切勿上傳 GitHub。
+
+## 在電腦上試用與測試
+
+下載 ZIP 完整解壓。雙擊 `start-local.bat`，或在解壓根目錄執行下列指令。接著開啟 [本機版](http://localhost:8080/)。不可用檔案總管直接開啟 index.html。
 
 ```powershell
-python -m http.server 8080
+py -3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-瀏覽器開啟 http://localhost:8080/ 。請勿直接雙擊 index.html（ES Modules、IndexedDB 與 Service Worker 需要合適的 HTTP/HTTPS origin）。
-
-測試：
-
-```powershell
-npm test
-```
-
-不須 npm install。Node 測試包含財務運算、資料驗證、CSV、雲端請求模擬。
-
-## 3. GitHub Pages 部署（建議先用 GitHub 網頁設定）
-
-本專案尚未建立遠端 Repository 或部署；下列為使用者在自己的 GitHub 帳號上操作的步驟。
-
-1. https://github.com/new 建立 Repository，名稱：**ROBBIT-ENTERPRISE**。若使用免費 GitHub Pages，通常須 Public repo；若方案支援私人 Repository Pages，可用 Private。注意 Pages 的網站可見性與 Repository 可見性是不同設定。
-2. 將本包根目錄全部檔案（包含隱藏的 .github/workflows/pages.yml）上傳或使用下列 Git 指令。
-3. Repository → Settings → Pages → Build and deployment → Source → **GitHub Actions**。
-4. 到 Actions 頁，選擇「Test and deploy ROBBIT to GitHub Pages」→ Run workflow → main。每次 push main 會自行啟動 Node 測試及部署。另有 Browser acceptance tests 工作流程（兩個工作流程為獨立執行；第一次需確認兩者都成功）。
-5. 成功後從 Pages / Actions 取得實際網址，通常為 `https://<你的帳號>.github.io/ROBBIT-ENTERPRISE/`。
-
-### Git 指令（Windows PowerShell）
-
-先在 GitHub 建立空 Repository，不勾選新增 README，然後在已解壓縮的專案根目錄：
-
-```powershell
-git init
-git add .
-git commit -m "Release ROBBIT ENTERPRISE V1.1.0"
-git branch -M main
-git remote add origin https://github.com/YOUR_ACCOUNT/ROBBIT-ENTERPRISE.git
-git push -u origin main
-```
-
-將 YOUR_ACCOUNT 替換為自己的 GitHub 帳號。若已建立 README 或已有 commit，勿 force push，先將既有歷史整合。依 Git Credential Manager / GitHub CLI 正常登入。上傳前確認 git status：不得包含任何備份 JSON、客戶清單、金鑰或密碼。
-
-若直接使用 GitHub 網頁上傳，請確認 `.github/workflows/pages.yml` 存在，否則無法啟動 Actions。官方參考：https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site
-
-### 已有 V1.0 的專案：安全升級而非重建
-
-不需要新建 GitHub repo 或新建 Supabase。請先在每台裝置的 V1.0 匯出 JSON，關閉所有舊版頁籤及已安裝 App，然後將 V1.1 完整專案內容覆蓋到原 repo 的工作目錄（保留原有 .git 與 Git 歷史）。不要把解壓外層目錄套兩層。執行 `git status`、`npm test`、commit 與 push。GitHub Pages URL 必須不變；上線後至備份頁檢查 App 更新，再重開 App。確認原週期、商品、客戶、訂單、收款、費用及照片皆在，再開始新增資料。如需還原，使用先前的 JSON。
-
-V1.1 保留原 schema = 1 及 robbit-enterprise IndexedDB。新修訂資訊為額外的本機 meta，不會變更備份 JSON schema；正常 V1.0 原有資料可直接讀取。新版進一步驗證產品／客戶參照與價格類別；外部手工修改、損毀或不合法的舊檔可能被拒絕，請保留原檔並排查。勿同時開著舊版 V1.0 修改資料，因舊版不認得新版 revision。
-
-完整首次建置與更新命令請見 DEPLOYMENT.md。
-
-## 4. 手機安裝
-
-部署成功，使用 HTTPS 網址首次載入：
-- iPhone / iPad：Safari 開啟 → 分享 → 加入主畫面。
-- Android：Chrome 開啟 → 選單 → 安裝應用程式／加入主畫面；若有 App 安裝提示依提示操作。
-- 電腦 Chrome/Edge 可使用安裝圖示或瀏覽器選單。
-
-手機開啟 App 初始資料獨立於電腦；若要移轉，請用 JSON 或雲端快照還原。完成初次載入後 Service Worker 會快取應用程式檔案；網路中斷仍可編輯本機資料。雲端功能需網路。
-
-## 5. 初次使用流程
-
-0. 可先按「體驗示範週期」操作虛構資料；確認後按「移除示範」，不影響正式週期。
-1. 點「＋ 週期」，輸入名稱（例如 2027 年節限定）、實際起迄日。
-2. 商品來源選「年節限定參考商品」，即帶入附件七種商品名稱、零售價與部分參考圖片，**沒有實際成本、批發價、廠商價、客戶或訂單**。商品照片可自行替換；禮盒未提供單品照片，留空。
-3. 進入商品編輯成本、包裝成本、價格及可供數量。
-4. 新增客戶或在訂單中快速新增。新增訂單時依所選價格類別帶入商品價，可更改成交單價及成交成本。
-5. 新增訂單時可選填本次已收及付款方式，收款日期為今天。後續進訂單詳細 → 新增收款；未收／部分收款／已收清會自動計算。
-6. 財務報表可新增非商品成本/出貨成本的其他費用，匯出 CSV 或列印/PDF。
-7. 封存已結束的週期；後續若需補登收款，先重新開啟週期。
-8. 在備份頁定期下載完整 JSON 或建立雲端備份。新週期可複製原有商品及定價，庫存、客戶與訂單不複製。
-
-### 附件參考商品（需自行核對）
-
-| 品項 | 規格 | 零售價 (NT$) |
-|---|---:|---:|
-| 古早味花生糖 | 300g | 200 |
-| 五香花生 | 370g | 230 |
-| 麻辣花生 | 370g | 250 |
-| 原味豌豆酥 | 270g | 180 |
-| 養生黑豆 | 275g | 190 |
-| 雙味花生禮盒 | 1組 | 590 |
-| 經典三味禮盒 | 1組 | 490 |
-
-## 6. Supabase 雲端備份設定
-
-雲端功能可選用，不登入仍可正常離線操作；Supabase 方案與用量限制依官方為準。
-
-1. 前往 https://supabase.com/dashboard 建立獨立 Project。
-2. SQL Editor → New query，貼入本專案 `supabase/schema.sql` 的完整內容並執行。
-3. Authentication → Users，新增自己的 Email/password 使用者（依介面完成確認或建立已確認帳號）。建議停用不需要的公開註冊；**不要與其他人共用登入**。
-4. 從專案 Connect 或 Settings / API Keys 取得 Project URL 與 **Publishable key（sb_publishable_...）或 legacy anon key**。不可使用 service_role 或 secret key。
-5. 在 ROBBIT App → 備份 → 設定與登入雲端，貼入 URL 與公開 key，輸入 Email、密碼。
-6. 登入完成後點「建立雲端備份」，輸入備份名稱（只包含正式週期，示範資料不會上傳）。
-7. 在其他裝置開啟同一網址，使用同一帳號登入 → 選擇備份 → 還原。還原會取代該裝置全部資料，請先備份。
-8. 如登入逾時（401），登出後重新登入。每次登入工作階段只保留在記憶體，不寫入登入密碼或 token。資料庫 RLS 按使用者 id 隔離，App 只允許讀取和新增自己的快照。
-
-官方文件：https://supabase.com/docs/guides/auth/managing-user-data
-
-不要把 Supabase 資料庫密碼、service_role、使用者密碼或 JSON 備份 commit 到 GitHub。私人客戶/財務資訊僅在本機資料庫或使用者主動上傳的雲端快照。公開 Pages 會向任何可訪問者提供前端程式及內建參考品牌素材，並不提供登入前的本機使用鎖；請使用受保護的手機/電腦。
-
-## 7. 財務口徑與限制
-
-- 每筆金額以整數分儲存（TWD，可到小數兩位），份/袋/組等銷售數量為整數。
-- 訂單金額＝品項數量 × 成交單價的總和 − 整單折扣 ＋ 收取運費。
-- 成交成本＝商品成本 ＋ 單件包裝成本。新訂單凍結快照；修改商品成本與定價不影響歷史訂單。可編輯原訂單補登未知成本。
-- 毛利＝營收 − 成交商品成本 − 實際出貨成本；淨利＝毛利 − 其他營業費用。若任一品項成交成本未設定，毛利及淨利顯示未知（不可將未知成本當零）。
-- 應收＝有效訂單金額 − 登記收款金額。部分收款可多次登記；收款不超額。週期後收款仍歸屬原訂單週期，不按收款日另外分期；取消訂單不列入財務報表。
-- 商品明細毛利不含整單折扣、運費、其他費用分攤。其他費用避免重複列入已計算的成本。
-- 庫存為「總可供銷售數量 − 有效訂單件數」，允許超量預購，但新增訂單會警告。不是完整採購、進貨批次或物流庫存系統。
-- 收款更正可移除記錄（不會真正退款）。取消帶收款的訂單前需先確認退款並移除收款記錄。沒有法定稅務申報、資產負債表、發票或正式總帳功能。
-- V1.1 雲端仍為手動版本備份，不是即時多裝置同步或衝突合併。新版同一瀏覽器中使用 revision 檢查拒絕過期頁籤寫入，請重新讀取本機資料後再操作；不同裝置仍須手動備份／還原，請選擇單一主要編輯裝置。
-- JSON 備份涵蓋所有週期與使用者上傳圖片，未加密，應保存在受控位置。本機若清除網站資料、無痕模式或更換網址可能造成資料消失；定期備份。
-- 目前照片會縮至最長邊 720px 的 JPEG；若裝置不支援 HEIC 解碼，請轉成 JPEG/PNG。相簿選取與手機安裝的實機驗收待完成。
-- 本版尚未在實際 GitHub Pages、私人 Supabase 及 iPhone/Android 實機完成端對端驗證。詳細測試狀態見 TEST_REPORT.md。
-
-## 8. 驗收
-
-`npm test`：21 項 Node 測試（財務、資料驗證、雲端 API mock、操作渲染 smoke、revision 及 IndexedDB double）。本次本機 Chromium 缺失，下載遭 403，實際瀏覽器驗收待執行。GitHub Actions 包含另外的 Browser acceptance tests，也可自行於本機安裝 Playwright 執行。詳見 TEST_REPORT.md。
-
-## 9. 更新版本
-
-改版時需同步更新 model.js VERSION、manifest 需要的內容、sw.js CACHE 版本與 package.json；push main 後 Actions 自動部署。App 備份頁點「檢查 App 更新」，或關閉並重開 App。升版本前先備份資料，資料格式 schema 若改變須提供 migration。
+前端無須打包。安裝 Node.js 24 後可執行 `npm test`，不需要 npm install。完整 PostgreSQL、瀏覽器和發布驗證見 [測試報告](TEST_REPORT.md)。維護者請先閱讀 [每次發行的檢查](DEPLOYMENT.md#發行維護)。

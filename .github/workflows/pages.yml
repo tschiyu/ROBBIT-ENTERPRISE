@@ -1,36 +1,114 @@
-name: Test and deploy ROBBIT to GitHub Pages
+name: ROBBIT Enterprise
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: robbit-pages
+  cancel-in-progress: false
+
 jobs:
-  deploy:
+  verify:
+    name: Test and package
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 18
+    services:
+      database:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: robbit_disposable_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify version, PDF, checksums and updater
+        run: |
+          python3 scripts/release.py check
+          python3 -m unittest discover -s tests -p 'test_*.py'
+          npm test
+      - name: Set up isolated browser tests
+        run: |
+          python3 -m pip install playwright==1.55.0
+          python3 -m playwright install --with-deps chromium
+          command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+      - name: Local, administrator and customer acceptance
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: robbit_disposable_ci
+        run: |
+          python3 tests/db_acceptance.py
+          python3 tests/browser_cloud.py
+          python3 -m http.server 8080 --bind 127.0.0.1 > "$RUNNER_TEMP/robbit.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8080/ -o /dev/null
+          python3 tests/browser_e2e.py
+      - name: Build the complete source ZIP
+        run: python3 scripts/release.py zip dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ROBBIT-ENTERPRISE
+          path: dist/*.zip
+          if-no-files-found: error
+
+  prepare:
+    name: Prepare Pages and migrate
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - name: Build public files only
+        run: python3 scripts/release.py site _site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - name: Install database client
+        run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+      - name: Apply new migrations and verify administrator
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          ROBBIT_ADMIN_UID: ${{ secrets.ROBBIT_ADMIN_UID }}
+        run: python3 scripts/migrate.py
+      - name: Check anonymous access rejects invalid proof
+        run: python3 scripts/check_api.py
+
+  deploy:
+    name: Deploy Pages
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm test
-      - name: Prepare public app
-        run: |
-          mkdir -p dist
-          cp index.html style.css app.js model.js storage.js cloud.js sw.js manifest.webmanifest dist/
-          cp -r assets dist/
-          touch dist/.nojekyll
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-      - uses: actions/deploy-pages@v4
+      - name: Publish
         id: deployment
+        uses: actions/deploy-pages@v5
