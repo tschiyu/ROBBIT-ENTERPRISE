@@ -1,4 +1,4 @@
-# ROBBIT ENTERPRISE V2.0.0｜部署與發行
+# ROBBIT ENTERPRISE V2.0.1｜部署與發行
 
 正常進版只需要一份完整 ZIP 和本機 Git 工作目錄。Supabase 繼續提供身分驗證、帳本及客戶查閱。Actions 會在新版本有資料庫變更時套用尚未執行的 SQL。帳號停用、服務暫停、用量超限或金鑰更換仍需要處理。
 
@@ -60,7 +60,7 @@ py -3 scripts/release.py check
 git init -b main
 git add -- .
 git status --short
-git commit -m "Release ROBBIT ENTERPRISE V2.0.0"
+git commit -m "Release ROBBIT ENTERPRISE V2.0.1"
 git remote add origin https://github.com/OWNER/ROBBIT-ENTERPRISE.git
 git push -u origin main
 ```
@@ -83,9 +83,11 @@ git push -u origin main
 
 ## Actions 執行順序
 
+三個工作都指定 `ubuntu-24.04`。需要 Python 的工作由 `actions/setup-python@v6` 選用 3.12。測試先列出 Linux、Python 與 Playwright 版本，再安裝 Chromium Headless Shell 及相依套件。測試會實際啟動瀏覽器。任何一個工作失敗，後面的工作就不會執行。
+
 | 工作 | 驗證與結果 |
 |---|---|
-| Test and package | 檢查手冊、Markdown、版本和所有發行檔雜湊。執行 Node、Python、隔離 PostgreSQL 16、Chromium。將完整 ZIP 放入 ROBBIT-ENTERPRISE artifact。 |
+| Test and package | 檢查手冊、Markdown、版本與檔案雜湊，執行 Node.js 24 和 Python 測試，再用 Playwright 1.56.0、Chromium 141 與隔離 PostgreSQL 16 驗收。完整 ZIP 會放入 ROBBIT-ENTERPRISE artifact。 |
 | Prepare Pages and migrate | 只複製公開清單，根據兩個 Variables 產生公開 config.js。以 Secrets 驗證專案及管理者，執行資料庫交易。最後用無效憑證檢查匿名查詢不回傳帳務資料。 |
 | Deploy Pages | 只有前兩項成功才發布。從環境輸出開啟正式網址，關閉舊頁籤後確認版本。 |
 
@@ -103,6 +105,18 @@ git push -u origin main
 
 ## 故障處理
 
+### V2.0.0 在安裝 Chromium 時停止
+
+如果在 `Test and package → Set up isolated browser tests` 看見 `Playwright does not support chromium on ubuntu26.04-x64`，代表該次執行在測試環境安裝階段停止，尚未進入正式 Supabase 或 Pages 部署。
+
+1. 先保留原本的 Git 目錄與四項部署設定。將 **V2.0.1** 完整解壓到別處，執行新版 `update.bat`。若預設路徑正確，按 Enter，再輸入 Y 並按 Enter。
+2. 開啟 Actions → ROBBIT Enterprise，選擇**新提交**。在 Set up isolated browser tests 確認 `VERSION_ID="24.04"`、Python 3.12 與 Playwright 1.56.0，再確認三個工作全部通過。直接重跑舊提交仍會使用該次的舊工作流程。
+3. 若這是首次上線，先前尚未套用的 SQL 會在第二個工作執行。若已有相同的 migration，則核對後略過。這次修正無須更換金鑰、手動執行 SQL 或為此重新還原帳本。
+
+請使用整包更新。單獨修改 `pages.yml` 會讓 PDF 來源摘要及 `release.json` 的雜湊與程式不符。
+
+### 其他狀況
+
 | 畫面 | 處理 |
 |---|---|
 | Working tree not clean | 檢查 `git status`，先保存自己修改的內容。避免直接覆蓋或清空。 |
@@ -119,7 +133,7 @@ git push -u origin main
 
 1. 更新 package.json、model.js、sw.js、update.bat 和四份 Markdown，README 只寫當前狀態。更新 scripts/manual.html 的版本與內容，包含客戶頁的手冊定位。依需要調整 tests/browser_cloud.py 的實際操作與截圖。
 2. 新增 SQL 採 `YYYYMMDDHHMMSS_description.sql`，不含外層交易指令。只新增，勿重寫或刪除已發行的 migration。同步更新 scripts/release.py 清單、sw.js 快取項目、scripts/update.py 退役名單及測試。
-3. 在隔離的 PostgreSQL 測試環境依 TEST_REPORT.md 設定 PG 變數。安裝 Playwright、PyMuPDF、Chromium 與 Noto Sans CJK TC。執行下列命令。手冊產生器會走測試流程擷取新畫面，檢查排版及目錄，再嵌入來源摘要。請逐頁檢查 PDF，不得使用正式帳務。
+3. 在隔離的 PostgreSQL 測試環境依 TEST_REPORT.md 設定 PG 變數。安裝 Playwright 1.56.0、PyMuPDF、Chromium Headless Shell 與 Noto Sans CJK TC。執行下列命令。手冊產生器會走測試流程擷取新畫面，檢查排版及目錄，再嵌入來源摘要。請逐頁檢查 PDF，不得使用正式帳務。
 4. 記錄實測結果後重新封存清單並執行完整驗收。Scripts 的 check 會拒絕版本、PDF 來源摘要與發行雜湊不符的內容。文字內容正確性仍需人工核對。請勿把 checksum 當作簽章，僅使用可信來源的 ZIP。
 
 ```bash

@@ -11,6 +11,26 @@ import migrate, update, release
 
 
 class Release(unittest.TestCase):
+    def test_browser_ci_runtime(self):
+        # Changing this combination requires checking Playwright's native dependencies.
+        workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf8")
+        verify = workflow.split("  verify:\n", 1)[1].split("\n  prepare:", 1)[0]
+        self.assertIn("runs-on: ubuntu-24.04", verify)
+        self.assertNotIn("runs-on: ubuntu-latest", workflow)
+        checks = [
+            "actions/setup-python@v6",
+            "python-version: '3.12'",
+            "python3 -m pip install playwright==1.56.0",
+            "python3 -m playwright install --with-deps --only-shell chromium",
+            "python3 tests/db_acceptance.py",
+            "python3 tests/browser_cloud.py",
+            "python3 tests/browser_e2e.py",
+        ]
+        indices = [verify.index(step) for step in checks]
+        self.assertEqual(indices, sorted(indices))
+        self.assertNotIn("PLAYWRIGHT_HOST_PLATFORM_OVERRIDE", workflow)
+        self.assertNotIn("continue-on-error: true", workflow)
+
     def test_connection(self):
         url = "https://mockrobbitvtestabcde.supabase.co"
         good = "postgresql://postgres.mockrobbitvtestabcde:ab%40c%2Bd%25@aws-0-region.pooler.supabase.com:5432/postgres?sslmode=require"

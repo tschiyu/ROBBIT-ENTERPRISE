@@ -1,4 +1,4 @@
-export const VERSION = '2.0.0',
+export const VERSION = '2.0.1',
   SCHEMA = 1;
 export const uid = () => crypto.randomUUID();
 export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });

@@ -1,21 +1,24 @@
-# ROBBIT ENTERPRISE V2.0.0
+# ROBBIT ENTERPRISE V2.0.1｜修正 GitHub Actions 安裝 Chromium 失敗
 
-2026-12-17　｜　管理者雲端帳本、客戶對帳與自動部署
+2026-12-17
 
-## 主要更新
+## 修正內容
 
-- 正式站使用一位指定管理者登入，正式資料寫入 Supabase。手機與電腦可取得同一份帳本，過期版本寫入會被拒絕。
-- 客戶可用專屬連結和 16 碼查閱碼檢視本人在指定週期的有效訂單、出貨及還款紀錄。提供 1、7、30、90 天期限、重新發行與撤銷。回應排除成本、利潤、電話、內部備註與其他客戶資料。
-- 調整桌機及手機總覽、營運待辦、客戶識別與短單號。客戶明細可直接開單。登記收款後，客戶可重新整理核對餘額。
-- 右上角「?」開啟 UserManual.pdf，含圖解、可點選目錄與首次上線驗收。客戶頁直接連到查帳章節。
-- 完整 ZIP 內附 update.bat。輸入本機 Git 工作目錄並確認一次，依序檢查、同步、清理、提交及推送。main 更新自動觸發 GitHub Actions 的測試、打包、資料庫更新及 Pages 部署。
-- 新增手冊與版本一致性檢查。整合瀏覽器工作流程，改用有歷史校驗的資料庫 migration，移除被取代的舊檔。
-- 保留本機獨立版與 schema 1 JSON。修正多分頁寫入衝突提示與還原檔案選擇流程。
+V2.0.0 的測試工作指定 `ubuntu-latest`。當 GitHub 分配 Ubuntu 26.04 時，Playwright 1.55.0 找不到對應的 Chromium 安裝設定，工作會在 `Set up isolated browser tests` 停止。
 
-## 升級注意
+- 三個 GitHub Actions 工作均指定 `ubuntu-24.04`。需要 Python 的工作選用 3.12，避免沿用映像檔的預設 Python。
+- 採用 Playwright 1.56.0 與 Chromium Headless Shell 141。保留 PostgreSQL、登入、客戶權限、訂單、收款及離線操作驗收。
+- 新增工作流程相容性檢查，安裝步驟顯示作業系統、Python 與 Playwright 版本，方便追查失敗原因。
+- 更新 App 版本、快取、`update.bat`、四份 Markdown、`UserManual.pdf` 及發行清單。手冊第 4 頁說明發布流程，第 19 頁新增此次錯誤的處理方式。
 
-進版前請在每台裝置下載 JSON。初次設定須完成兩個 GitHub Variables、兩個 Secrets，並選擇 GitHub Actions 作為 Pages 來源。請參考 DEPLOYMENT.md。設定完成後，例行進版無須手動執行 Supabase SQL。
+## 已經推送 V2.0.0 的使用者
 
-正式帳本與舊裝置資料分開。請以原管理者 UID 登入後，選擇一份 JSON 或原雲端快照還原。還原會替換正式資料、保留還原前快照，並撤銷全部分享。舊版直讀雲端快照的權限會收回，請勿混用舊頁籤。
+1. 保留原 Repository，將 `ROBBIT_ENTERPRISE_V2.0.1.zip` 解壓至另一個資料夾。
+2. 執行新資料夾內的 `update.bat`。預設路徑正確時按 Enter，再輸入 Y 並按 Enter。工具會提交並推送新版。
+3. 在 GitHub → Actions → ROBBIT Enterprise 查看新提交。確認 Test and package、Prepare Pages and migrate、Deploy Pages 全部通過，再重新開啟網站核對 V2.0.1。
 
-客戶的連結與查閱碼請分開傳送。持有兩者即可查閱該份對帳單，無法收回已閱讀或截圖的內容。雲端版需要網路，本機獨立版仍可離線使用。
+先前若只在安裝 Chromium 時失敗，該次作業尚未進入正式資料庫部署。無須回退 Git、重設 Supabase、手動執行 SQL 或重新匯入資料。重跑 V2.0.0 的舊工作不會套用本次修正。
+
+## 資料與相容性
+
+相較於 V2.0.0，本版未新增或改寫 migration，帳本格式、金額計算和客戶權限不變。首次由 V1.1.0 升級時，仍需依 DEPLOYMENT.md 完成初次設定並備份。尚未套用的 V2 資料庫變更會在測試通過後自動執行。

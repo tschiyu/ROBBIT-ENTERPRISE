@@ -14,7 +14,8 @@ jobs:
   verify:
     name: Test and package
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    # Playwright 1.56 has a Chromium build and dependency list for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     services:
       database:
@@ -34,22 +35,22 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
       - name: Verify version, PDF, checksums and updater
         run: |
           python3 scripts/release.py check
           python3 -m unittest discover -s tests -p 'test_*.py'
           npm test
       - name: Set up isolated browser tests
-        env:
-          PLAYWRIGHT_HOST_PLATFORM_OVERRIDE: ubuntu24.04-x64
         run: |
-          python3 -m pip install playwright==1.55.0
-          python3 -m playwright install chromium
-          sudo apt-get update && sudo apt-get install -y \
-            postgresql-client libnss3 libnspr4 libatk1.0-0t64 \
-            libatk-bridge2.0-0t64 libatspi2.0-0t64 libcups2t64 \
-            libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 \
-            libxrandr2 libgbm1 libdrm2 libpango-1.0-0 libcairo2 libasound2t64
+          cat /etc/os-release
+          python3 --version
+          python3 -m pip install playwright==1.56.0
+          python3 -m playwright --version
+          python3 -m playwright install --with-deps --only-shell chromium
+          command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
       - name: Local, administrator and customer acceptance
         env:
           PGHOST: 127.0.0.1
@@ -76,7 +77,7 @@ jobs:
   prepare:
     name: Prepare Pages and migrate
     needs: verify
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -88,6 +89,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
       - uses: actions/configure-pages@v5
       - name: Build public files only
         run: python3 scripts/release.py site _site
@@ -107,7 +111,7 @@ jobs:
   deploy:
     name: Deploy Pages
     needs: prepare
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       pages: write
       id-token: write

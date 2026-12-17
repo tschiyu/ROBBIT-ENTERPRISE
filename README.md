@@ -1,4 +1,4 @@
-# ROBBIT ENTERPRISE V2.0.0
+# ROBBIT ENTERPRISE V2.0.1
 
 適合年節預購、批發與零售的訂單及收款管理工具。電腦和手機共用正式帳本。店家可按週期管理商品、價格、客戶及利潤，並把個別客戶的對帳單分享給本人查閱。
 
@@ -37,7 +37,9 @@
 D:\_GitHub_Owner_WorkSpace\_ROBBIT-ENTERPRISE_Github
 ```
 
-例行發布只需更新 GitHub。帳號、密碼、金鑰、方案、專案暫停與容量仍由服務管理者處理。已推送的版本若只是設定錯誤，修正後到 Actions 重跑同一版即可。
+例行發布只需更新 GitHub。Actions 使用 Ubuntu 24.04，先用 Python 3.12、Node.js 24、Playwright 1.56.0 和獨立的 PostgreSQL 16 驗證，再執行正式資料庫與網站部署。Windows 端不必安裝 Playwright。
+
+若測試失敗，請先查看 [部署故障處理](DEPLOYMENT.md#故障處理)。只更改 GitHub 設定時，可在 Actions 重新執行目前版本。若有新版工作流程，請用新版 ZIP 推送新提交。帳號、金鑰、方案、專案暫停與容量仍由服務管理者處理。
 
 ## 日常作業
 
