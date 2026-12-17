@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.*
+*.backup.json
+ROBBIT_backup_*.json
+*.csv
+.DS_Store
+
+__pycache__/
+*.pyc
