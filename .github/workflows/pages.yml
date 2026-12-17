@@ -14,7 +14,7 @@ jobs:
   verify:
     name: Test and package
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # 將原本的 ubuntu-latest 改為這行
     timeout-minutes: 18
     services:
       database:
