@@ -1300,7 +1300,7 @@ function photoViewer(id) {
   if (!p?.image) throw Error('沒有商品照片');
   const form = modal(
     E(p.name),
-    `<div class="photo-viewer"><div id="photo-view-stage" class="photo-view-stage" tabindex="0" aria-label="商品完整照片，可拖曳或使用方向鍵移動"><div id="photo-view-canvas" class="photo-view-canvas"><img id="photo-view-img" src="${E(p.image)}" alt="${E(p.name)}" draggable="false"></div></div><div class="photo-view-tools"><button id="photo-minus" type="button" aria-label="縮小">−</button><label class="sr-only" for="photo-view-zoom">檢視縮放</label><input id="photo-view-zoom" type="range" min="100" max="400" step="1" value="100"><button id="photo-plus" type="button" aria-label="放大">＋</button><output id="photo-view-percent">100%</output><button id="photo-view-reset" type="button" class="small">完整圖片</button></div><p class="muted photo-tip">拖曳、滑鼠滾輪或雙指縮放；100% 為完整圖片。</p><p id="photo-view-error" class="notice" hidden>無法顯示此照片，請重新上傳。</p></div>`,
+    `<div class="photo-viewer"><div id="photo-view-stage" class="photo-view-stage" aria-busy="true" tabindex="0" aria-label="商品完整照片，可拖曳或使用方向鍵移動"><div id="photo-view-canvas" class="photo-view-canvas"><img id="photo-view-img" src="${E(p.image)}" alt="${E(p.name)}" draggable="false"></div></div><div class="photo-view-tools"><button id="photo-minus" type="button" aria-label="縮小">−</button><label class="sr-only" for="photo-view-zoom">檢視縮放</label><input id="photo-view-zoom" type="range" min="100" max="400" step="1" value="100"><button id="photo-plus" type="button" aria-label="放大">＋</button><output id="photo-view-percent">100%</output><button id="photo-view-reset" type="button" class="small">完整圖片</button></div><p class="muted photo-tip">拖曳、滑鼠滾輪或雙指縮放；100% 為完整圖片。</p><p id="photo-view-error" class="notice" hidden>無法顯示此照片，請重新上傳。</p></div>`,
     null,
   );
   const stage = form.querySelector('#photo-view-stage'),
@@ -1308,15 +1308,21 @@ function photoViewer(id) {
     img = form.querySelector('#photo-view-img'),
     slider = form.querySelector('#photo-view-zoom'),
     percent = form.querySelector('#photo-view-percent');
-  let zoom = 100;
+  let zoom = 100, painted = false;
   function layout(next = zoom, ax = stage.clientWidth / 2, ay = stage.clientHeight / 2) {
-    if (!img.naturalWidth || !stage.clientWidth || !stage.clientHeight) return;
+    // Keep intent and controls in sync even before image decoding/layout.
+    // A subsequent load/resize must apply the latest requested zoom, not 100%.
+    zoom = Math.max(100, Math.min(400, Math.round(next)));
+    slider.value = zoom;
+    percent.textContent = zoom + '%';
+    form.querySelector('#photo-minus').disabled = zoom === 100;
+    form.querySelector('#photo-plus').disabled = zoom === 400;
+    if (!img.naturalWidth || !img.naturalHeight || !stage.clientWidth || !stage.clientHeight) return;
     const w = stage.clientWidth, h = stage.clientHeight;
     const oldW = img.clientWidth, oldH = img.clientHeight;
     const oldX = (canvas.clientWidth - oldW) / 2, oldY = (canvas.clientHeight - oldH) / 2;
-    const u = oldW ? Math.max(0, Math.min(1, (stage.scrollLeft + ax - oldX) / oldW)) : .5;
-    const v = oldH ? Math.max(0, Math.min(1, (stage.scrollTop + ay - oldY) / oldH)) : .5;
-    zoom = Math.max(100, Math.min(400, Math.round(next)));
+    const u = painted && oldW ? Math.max(0, Math.min(1, (stage.scrollLeft + ax - oldX) / oldW)) : .5;
+    const v = painted && oldH ? Math.max(0, Math.min(1, (stage.scrollTop + ay - oldY) / oldH)) : .5;
     const scale = Math.min(w / img.naturalWidth, h / img.naturalHeight) * zoom / 100;
     const iw = Math.max(1, Math.floor(img.naturalWidth * scale)),
       ih = Math.max(1, Math.floor(img.naturalHeight * scale));
@@ -1325,18 +1331,24 @@ function photoViewer(id) {
     Object.assign(canvas.style, {width: cw + 'px', height: ch + 'px'});
     stage.scrollLeft = (cw - iw) / 2 + iw * u - ax;
     stage.scrollTop = (ch - ih) / 2 + ih * v - ay;
-    slider.value = zoom;
-    percent.textContent = zoom + '%';
-    form.querySelector('#photo-minus').disabled = zoom === 100;
-    form.querySelector('#photo-plus').disabled = zoom === 400;
+    painted = true;
+    stage.setAttribute('aria-busy', 'false');
   }
   slider.oninput = () => layout(Number(slider.value));
   form.querySelector('#photo-minus').onclick = () => layout(zoom - 25);
   form.querySelector('#photo-plus').onclick = () => layout(zoom + 25);
   form.querySelector('#photo-view-reset').onclick = () => layout(100);
-  img.onload = () => layout();
-  img.onerror = () => { form.querySelector('#photo-view-error').hidden = false; };
-  if (img.complete) img.naturalWidth ? layout() : img.onerror();
+  img.onload = () => {
+    form.querySelector('#photo-view-error').hidden = true;
+    layout();
+  };
+  img.onerror = () => {
+    stage.setAttribute('aria-busy', 'false');
+    form.querySelector('#photo-view-error').hidden = false;
+  };
+  // Initialize button state while decoding; request the layout again on load.
+  layout();
+  if (img.complete && !img.naturalWidth) img.onerror();
   const observer = new ResizeObserver(() => form.isConnected ? layout() : observer.disconnect());
   observer.observe(stage);
   dialog.addEventListener('close', () => observer.disconnect(), {once:true});

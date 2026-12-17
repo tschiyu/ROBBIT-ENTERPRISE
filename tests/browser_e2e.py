@@ -95,6 +95,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert candy.locator(".photo").evaluate("(e)=>e.style.getPropertyValue('--photo-zoom')")=="3"
     # Viewer starts with full original proportions, independently of cropped card.
     candy.get_by_role("button",name="放大查看 古早味花生糖").click()
+    expect(page.locator("#photo-view-stage")).to_have_attribute("aria-busy", "false")
     page.wait_for_function("()=>document.querySelector('#photo-view-img').naturalWidth>0")
     expect(page.locator("#photo-view-percent")).to_have_text("100%")
     assert abs(ratio(page.locator("#photo-view-img"))-600/448)<.02

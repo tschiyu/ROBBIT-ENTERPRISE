@@ -346,7 +346,58 @@ def exercise(db, browser, url, out):
     assert live["photoFrame"]=={"mode":"cover","zoom":150,"x":50,"y":50}
     expect(candy.locator(".photo")).to_have_class("photo has-image photo-cover")
     width(admin, 1370, 910)
+    # Deterministically delay availability of the viewer image dimensions.
+    # Cached asset images may already be decoded on faster CI runners.
+    # Keep the real image and browser input; simulate only the unavailable
+    # intrinsic width, then restore the native getter and release the load.
+    admin.evaluate("""()=>{
+      const proto=HTMLImageElement.prototype;
+      const native=Object.getOwnPropertyDescriptor(proto,'naturalWidth');
+      const completion=Object.getOwnPropertyDescriptor(proto,'complete');
+      window.releasePhotoDimensions=()=>{
+        Object.defineProperty(proto,'naturalWidth',native);
+        Object.defineProperty(proto,'complete',completion);
+        document.querySelector('#photo-view-img').dispatchEvent(new Event('load'));
+        delete window.releasePhotoDimensions;
+      };
+      Object.defineProperty(proto,'naturalWidth',{...native,get(){
+        return this.id==='photo-view-img'?0:native.get.call(this);
+      }});
+      Object.defineProperty(proto,'complete',{...completion,get(){
+        return this.id==='photo-view-img'?false:completion.get.call(this);
+      }});
+    }""")
     candy.locator("[data-act=photo-view]").click()
+    expect(admin.locator("#photo-view-percent")).to_have_text("100%")
+    assert admin.locator("#photo-view-img").evaluate("(e)=>e.naturalWidth")==0
+    stage = admin.locator("#photo-view-stage")
+    expect(stage).to_have_attribute("aria-busy", "true")
+    expect(admin.locator("#photo-minus")).to_be_disabled()
+    admin.locator("#photo-view-zoom").press("End")
+    expect(admin.locator("#photo-view-percent")).to_have_text("400%")
+    expect(admin.locator("#photo-view-zoom")).to_have_value("400")
+    expect(admin.locator("#photo-plus")).to_be_disabled()
+    admin.locator("#photo-minus").click()
+    expect(admin.locator("#photo-view-percent")).to_have_text("375%")
+    admin.locator("#photo-view-reset").click()
+    expect(admin.locator("#photo-view-percent")).to_have_text("100%")
+    admin.locator("#photo-plus").click()
+    expect(admin.locator("#photo-view-percent")).to_have_text("125%")
+    admin.locator("#photo-view-zoom").press("End")
+    expect(admin.locator("#photo-view-percent")).to_have_text("400%")
+    admin.evaluate("window.releasePhotoDimensions()")
+    expect(stage).to_have_attribute("aria-busy", "false")
+    admin.wait_for_function("""()=>{const im=document.querySelector('#photo-view-img'),s=document.querySelector('#photo-view-stage');
+      if(!im.complete||!im.naturalWidth)return false;
+      const scale=Math.min(s.clientWidth/im.naturalWidth,s.clientHeight/im.naturalHeight);
+      return Math.abs(im.clientWidth-Math.floor(im.naturalWidth*scale*4))<=1
+        && Math.abs(im.clientHeight-Math.floor(im.naturalHeight*scale*4))<=1
+        && s.scrollWidth>s.clientWidth && s.scrollHeight>s.clientHeight;
+    }""")
+    expect(admin.locator("#photo-view-percent")).to_have_text("400%")
+    expect(admin.locator("#photo-view-error")).not_to_be_visible()
+    print("PASS zoom before image readiness, latest intent 400%, real dimensions and controls.",flush=True)
+    admin.locator("#photo-view-reset").click()
     expect(admin.locator("#photo-view-percent")).to_have_text("100%")
     shot("photo-view",admin,"dialog")
     admin.locator("#photo-view-zoom").press("End")
@@ -358,6 +409,7 @@ def exercise(db, browser, url, out):
     candy.locator("[data-act=photo-view]").click()
     admin.locator("#photo-plus").click()
     expect(admin.locator("#photo-view-percent")).to_have_text("125%")
+    expect(admin.locator("#photo-view-stage")).to_have_attribute("aria-busy", "false")
     shot("photo-mobile",admin,"dialog")
     close(admin)
     width(admin, 1370, 910)

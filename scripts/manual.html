@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="UTF-8"><title>ROBBIT ENTERPRISE V2.4.0｜操作手冊</title>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><title>ROBBIT ENTERPRISE V2.4.1｜操作手冊</title>
 <style>
 @page{size:210mm 297mm;margin:0}*{box-sizing:border-box}
 :root{--pine:#194836;--ink:#19392d;--muted:#536b60;--tan:#ae5b2a;--line:#d7e0d9}
@@ -63,7 +63,7 @@ hr{border:none;border-top:1px solid var(--line);margin:21px 0}
 #p30 td,#p30 th{padding:7px 10px}#p30 table{margin:8px 0}
 </style></head><body>
 <section class="cover" data-ch="USER MANUAL"><main>
-<div class="cover-b"><div><span>ROBBIT ENTERPRISE　 /　 V2.4.0</span><h1>營運管理操作手冊</h1><p>管理者與帳號　／　營運收支　／　整本保存</p></div><img src="shot:logo"></div>
+<div class="cover-b"><div><span>ROBBIT ENTERPRISE　 /　 V2.4.1</span><h1>營運管理操作手冊</h1><p>管理者與帳號　／　營運收支　／　整本保存</p></div><img src="shot:logo"></div>
 <img class="screen" src="shot:dashboard">
 <div class="toc">
 <a href="#p2"><span>02</span>首次設定與上線</a><a href="#p4"><span>04</span>日後進版與 Actions</a>
@@ -116,7 +116,7 @@ supabase.com:5432/postgres?sslmode=require</pre>
 <p class="lead">適用於已有 main 與 origin 的 ROBBIT 工作目錄。新電腦先安裝 Git for Windows、Python 3.10 以上，並完成 GitHub 寫入驗證。</p>
 <ol><li>先下載最新帳本備份。將新版 ZIP 完整解壓到 Git 目錄外的新資料夾。雙擊解壓後的 <b>update.bat</b>。</li>
 <li>預設路徑正確就按 Enter，或貼入包含 .git 的工作目錄。確認畫面上的擁有者、儲存庫與 main 分支，再輸入 <b>Y</b> 並按 Enter。</li></ol>
-<pre><span class="dim">ROBBIT ENTERPRISE V2.4.0 - GitHub update</span>
+<pre><span class="dim">ROBBIT ENTERPRISE V2.4.1 - GitHub update</span>
 Git working directory
 [<b>D:\_GitHub_Owner_WorkSpace\_ROBBIT-ENTERPRISE_Github</b>]:
 <span class="dim">Origin: tschiyu/ROBBIT-ENTERPRISE
@@ -127,7 +127,7 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <div class="flow"><div><b>檢查與同步</b>驗證 ZIP、版本與手冊<br>僅允許快轉 main</div><div><b>更新檔案</b>複製發行清單<br>移除已淘汰追蹤檔</div><div><b>提交與推送</b>一般 commit、push<br>核對遠端提交編號</div></div>
 <h2>如何判斷網站已更新</h2>
 <p>Push 成功後，開啟 Actions → ROBBIT Enterprise，確認同一個 commit 的下列三個工作都成功。已登入 GitHub CLI 的電腦會自動追蹤工作，其他 Windows 電腦會嘗試開啟 Actions 網頁。</p>
-<div class="flow"><div><b>Test and package</b>程式、資料庫、瀏覽器測試和完整 ZIP</div><div><b>Prepare Pages<br>and migrate</b>檢查公開檔案、套用新 SQL、驗證 API</div><div><b>Deploy Pages</b>開啟輸出的網址，確認顯示 V2.4.0</div></div>
+<div class="flow"><div><b>Test and package</b>程式、資料庫、瀏覽器測試和完整 ZIP</div><div><b>Prepare Pages<br>and migrate</b>檢查公開檔案、套用新 SQL、驗證 API</div><div><b>Deploy Pages</b>開啟輸出的網址，確認顯示 V2.4.1</div></div>
 <aside>本版的測試環境指定為 Ubuntu 24.04。Push 成功後，仍要等 Deploy Pages 通過才算上線。若安裝 Chromium 失敗，請看第 19 頁。日常進版無須手動執行 SQL。</aside>
 </main></section>
 <section data-ch="管理者　/　登入"><main>
@@ -298,7 +298,7 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <p class="lead">建議用兩個瀏覽器視窗，管理者使用原視窗，客戶使用無痕視窗。測試時請使用虛構名稱及金額。</p>
 <div class="flow"><div><b>管理者</b>建立兩位測試客戶<br>分別新增訂單</div><div><b>客戶 A</b>驗證對帳單<br>核對收款變化</div><div><b>管理者</b>撤銷與重新查詢<br>核對備份後再使用</div></div>
 <table class="checklist"><tr><th>檢查項目</th><th>預期結果</th></tr>
-<tr><td>01　版本</td><td>正式站登入後可見 V2.4.0。右上角「?」可開啟同版手冊。</td></tr>
+<tr><td>01　版本</td><td>正式站登入後可見 V2.4.1。右上角「?」可開啟同版手冊。</td></tr>
 <tr><td>02　隔離</td><td>用獨立的正式測試週期建立 A 與 B。兩筆訂單使用不同商品和金額。只替 A 建立分享。勿用內建示範週期測試外部分享。</td></tr>
 <tr><td>03　權限</td><td>無痕視窗打開 A 連結。錯誤碼不顯示資料，正確碼只顯示 A 的有效訂單。沒有 B、內部支出、聯絡資料、內部備註與修改按鈕。</td></tr>
 <tr><td>04　收款</td><td>管理者為 A 登記部分收款。客戶按「重新整理」後，看見新增還款，未付金額等額下降。B 的款項維持不變。</td></tr>
@@ -442,7 +442,7 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <div class="split phone"><figure><img src="shot:photo-mobile"><figcaption>圖 33　手機：放大至 125%，可雙指縮放與拖曳。</figcaption></figure><figure><img src="shot:photo-view"><figcaption>圖 34　電腦：100% 完整圖片、縮放控制及重設。</figcaption></figure></div>
 <h2>操作方式</h2>
 <table><tr><th>操作</th><th>手機與電腦</th></tr>
-<tr><td>放大／縮小</td><td>按 ＋／− 或使用滑桿，100–400%。手機可雙指縮放；電腦可在圖片上滾動滑鼠滾輪。</td></tr>
+<tr><td>放大／縮小</td><td>按 ＋／− 或使用滑桿，100–400%。手機可雙指縮放；電腦可在圖片上滾動滑鼠滾輪。載入中操作會在照片就緒後套用。</td></tr>
 <tr><td>移動查看</td><td>放大後拖曳圖片；電腦可聚焦圖片後使用方向鍵。</td></tr>
 <tr><td>恢復完整照片</td><td>按「完整圖片」，重設為 100%。按「關閉」回到商品卡片。</td></tr></table>
 <aside class="ok">檢視縮放不會儲存或更動商品構圖。若希望商品卡本身放大，請用前頁「編輯商品」操作。舊照片像素不足時，放大可能模糊；可重新上傳原本較高解析度的圖片。</aside>
@@ -454,7 +454,7 @@ pages.forEach((p,i)=>{
  const num=String(i+1).padStart(2,'0');
  p.id='p'+(i+1);
  p.insertAdjacentHTML('afterbegin',`<header><b>ROBBIT ENTERPRISE</b><span>${p.dataset.ch}</span></header>`);
- p.insertAdjacentHTML('beforeend',`<footer><a href="#p1">ROBBIT　 /　 V2.4.0　　返回目錄</a><strong>${num}　 /　 ${pages.length}</strong></footer>`);
+ p.insertAdjacentHTML('beforeend',`<footer><a href="#p1">ROBBIT　 /　 V2.4.1　　返回目錄</a><strong>${num}　 /　 ${pages.length}</strong></footer>`);
 });
 </script>
 </body></html>
