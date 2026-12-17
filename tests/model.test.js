@@ -17,7 +17,9 @@ function fixture() {
     customerId: u.id,
     customerName: u.name,
     tier: u.tier,
-    lines: [{ productId: p.id, name: p.name, unit: p.unit, qty: 3, price: 15000, cost: M.cost(p) }],
+    lines: [
+      { productId: p.id, name: p.name, unit: p.unit, qty: 3, price: 15000, cost: p.cost + p.pack },
+    ],
     discount: 1000,
     shipping: 6000,
     shippingCost: 5000,
@@ -37,7 +39,7 @@ function fixture() {
   });
   return { cycle, p, u, o, s: { schema: 1, active: cycle.id, cycles: [cycle] } };
 }
-test('reference template price, cost unknown', () => {
+test('reference template prices retain neutral compatibility fields', () => {
   let c = M.newCycle('a', '2026-01-01', '2026-01-02');
   let p = M.template(c);
   assert.equal(p.length, 7);
@@ -46,7 +48,7 @@ test('reference template price, cost unknown', () => {
   assert.equal(p[0].cost, null);
   assert.equal(p[0].prices['批發價'], null);
 });
-test('sales, receipts, stock, expenses and margin calculation', () => {
+test('sales, receipts, stock and income less expenditure', () => {
   let { cycle, p, o, s } = fixture();
   assert.equal(M.total(o), 50000);
   assert.equal(M.balance(o), 30000);
@@ -54,35 +56,98 @@ test('sales, receipts, stock, expenses and margin calculation', () => {
   assert.equal(M.stock(cycle, p), 7);
   assert.deepEqual(M.summary(cycle), {
     revenue: 50000,
-    knownCost: 34500,
-    unknown: 0,
     receipts: 20000,
     receivable: 30000,
-    shippingCost: 5000,
+    shippingCollected: 6000,
+    freeShippingExpense: 0,
+    shippingExpense: 6000,
     expenses: 2000,
+    totalExpense: 8000,
     units: 3,
     orders: 1,
-    gross: 10500,
-    net: 8500,
+    net: 42000,
+    cashBalance: 12000,
   });
   assert.equal(M.validate(s), s);
   assert.equal(M.customerReport(cycle)[0].unpaid, 30000);
   assert.equal(M.productReport(cycle)[0].revenue, 45000);
 });
-test('historical prices and costs unaffected by product edits', () => {
+test('historical sales prices unaffected by product edits, legacy costs ignored', () => {
   let { cycle, p } = fixture();
   p.cost = 90000;
   p.prices['批發價'] = 33000;
-  assert.equal(M.summary(cycle).knownCost, 34500);
+  assert.equal(M.summary(cycle).net, 42000);
   assert.equal(M.summary(cycle).revenue, 50000);
 });
-test('unknown cost cannot inflate profit; zero is valid', () => {
-  let { cycle, o } = fixture();
-  o.lines[0].cost = null;
-  assert.equal(M.summary(cycle).unknown, 3);
-  assert.equal(M.summary(cycle).net, null);
-  o.lines[0].cost = 0;
-  assert.equal(M.summary(cycle).net, 43000);
+test('legacy line cost changes never change income or balance', () => {
+  let { cycle, o, s } = fixture();
+  const before = M.summary(cycle);
+  for (const cost of [null, 0, 12500, 999999]) {
+    o.lines[0].cost = cost;
+    assert.equal(M.validate(s), s);
+    assert.deepEqual(M.summary(cycle), before);
+    assert.deepEqual(M.productReport(cycle), [{ name: o.lines[0].name, qty: 3, revenue: 45000 }]);
+  }
+});
+test('202 unpriced legacy cost units and NT$28,400 revenue display immediately', () => {
+  const { cycle, o, s } = fixture();
+  o.lines = [
+    { ...o.lines[0], qty: 200, price: 14000, cost: null },
+    { ...o.lines[0], qty: 2, price: 20000, cost: null },
+  ];
+  o.discount = o.shipping = o.shippingCost = 0;
+  cycle.expenses = [];
+  o.payments[0].amount = 2840000;
+  const sum = M.summary(cycle);
+  assert.equal(M.validate(s), s);
+  assert.equal(sum.units, 202);
+  assert.equal(sum.revenue, 2840000);
+  assert.equal(sum.net, 2840000);
+  assert.equal(sum.cashBalance, 2840000);
+  cycle.expenses.push({
+    id: M.uid(),
+    date: o.date,
+    name: '進貨',
+    category: '商品進貨',
+    amount: 1800000,
+    note: '',
+  });
+  assert.equal(M.summary(cycle).totalExpense, 1800000);
+  assert.equal(M.summary(cycle).net, 1040000);
+});
+test('expense list and summary reconcile, canceled shipping excluded, negative balance allowed', () => {
+  const { cycle, o, s } = fixture();
+  const rows = M.expenseReport(cycle);
+  assert.equal(rows.length, 2);
+  assert.equal(
+    rows.reduce((n, e) => n + e.amount, 0),
+    M.summary(cycle).totalExpense,
+  );
+  assert.equal(rows.find((e) => e.source === 'order').id, o.id);
+  const expense = cycle.expenses[0];
+  expense.amount = 60000;
+  assert.equal(M.summary(cycle).net, -16000);
+  assert.equal(M.summary(cycle).cashBalance, -46000);
+  o.canceled = true;
+  o.payments = [];
+  assert.equal(M.validate(s), s);
+  assert.equal(M.expenseReport(cycle).length, 1);
+  assert.equal(M.summary(cycle).net, -60000);
+});
+test('an empty period has zero total expense, balance and cash balance', () => {
+  const c = M.newCycle('Empty', '2026-12-01', '2026-12-31');
+  assert.equal(M.summary(c).totalExpense, 0);
+  assert.equal(M.summary(c).net, 0);
+  assert.equal(M.summary(c).cashBalance, 0);
+  assert.deepEqual(M.expenseReport(c), []);
+});
+test('old JSON can omit all retired unit cost fields', () => {
+  const { cycle, p, o, s } = fixture();
+  delete p.cost;
+  delete p.pack;
+  delete o.lines[0].cost;
+  assert.equal(M.validate(s), s);
+  assert.equal(M.summary(cycle).net, 42000);
 });
 test('canceled order excluded, payment prevents cancellation', () => {
   let { cycle, o, p, s } = fixture();
@@ -119,4 +184,51 @@ test('JSON roundtrip preserves full data and invalid versions rejected', () => {
   let { s } = fixture();
   assert.deepEqual(M.validate(JSON.parse(JSON.stringify(s))), s);
   assert.throws(() => M.validate({ schema: 2, active: null, cycles: [] }));
+});
+
+test('customer-paid shipping matches income to expense without double counting or legacy mutations', () => {
+  const {cycle,o,s} = fixture();
+  for (const oldCost of [0, 5000, 6000, 10000]) {
+    o.shippingCost = oldCost;
+    const before = structuredClone(s);
+    assert.equal(M.shippingMode(o), 'buyer');
+    assert.equal(M.shippingExpense(o), 6000);
+    assert.equal(M.summary(cycle).net, 42000);
+    assert.equal(M.expenseReport(cycle).find(e=>e.source==='order').amount, 6000);
+    assert.deepEqual(M.shippingFields('buyer',6000,o),{shipping:6000,shippingCost:oldCost});
+    assert.deepEqual(s,before);
+  }
+  assert.deepEqual(M.shippingFields('buyer',7000,o),{shipping:7000,shippingCost:7000});
+});
+test('free shipping is expense only; pickup is neither revenue nor expense', () => {
+  const {cycle,o,s} = fixture();
+  Object.assign(o,M.shippingFields('free',6000,o));
+  assert.equal(M.validate(s),s);
+  assert.equal(M.shippingMode(o),'free');
+  assert.equal(M.total(o),44000);
+  assert.equal(M.balance(o),24000);
+  assert.equal(M.summary(cycle).shippingCollected,0);
+  assert.equal(M.summary(cycle).freeShippingExpense,6000);
+  assert.equal(M.summary(cycle).net,36000);
+  Object.assign(o,M.shippingFields('none',0,o));
+  assert.equal(M.shippingMode(o),'none');
+  assert.equal(M.shippingExpense(o),0);
+  assert.equal(M.summary(cycle).net,42000);
+  assert.equal(M.expenseReport(cycle).length,1);
+});
+test('mixed orders, cancellations, and shipping expense reconciliation', () => {
+  const {cycle,o} = fixture();
+  const copy=(mode,amount,canceled=false)=>({...structuredClone(o),id:M.uid(),...M.shippingFields(mode,amount),payments:[],canceled});
+  cycle.orders.push(copy('free',8000),copy('buyer',5000,true),copy('free',9000,true),copy('none',0));
+  const sum=M.summary(cycle);
+  assert.equal(sum.shippingCollected,6000);
+  assert.equal(sum.freeShippingExpense,8000);
+  assert.equal(sum.shippingExpense,14000);
+  assert.equal(sum.totalExpense,16000);
+  assert.equal(sum.revenue,138000);
+  assert.equal(sum.net,122000);
+  assert.equal(sum.receivable,118000);
+  assert.equal(M.expenseReport(cycle).reduce((n,e)=>n+e.amount,0),16000);
+  assert.throws(()=>M.shippingFields('buyer',-1));
+  assert.throws(()=>M.shippingFields('invalid',0));
 });

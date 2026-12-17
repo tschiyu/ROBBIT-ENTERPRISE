@@ -53,7 +53,7 @@ test('search, payment, fulfillment and date filters combine; canceled excluded f
   assert.equal(M.orderMatch(o, { payment: '已取消' }), true);
   assert.equal(M.orderMatch(o, { shipping: '未出貨' }), false);
 });
-test('operational task counts match data; stock and missing cost tasks', () => {
+test('only actionable collection, fulfillment and low-stock tasks remain', () => {
   const d = M.demoCycle();
   const orders = M.activeOrders(d);
   d.products[0].cost = null;
@@ -61,7 +61,7 @@ test('operational task counts match data; stock and missing cost tasks', () => {
   let t = M.tasks(d);
   assert.equal(t.collect, orders.filter((o) => M.balance(o) > 0).length);
   assert.equal(t.ship, orders.filter((o) => o.fulfillment === '未出貨').length);
-  assert.equal(t.missing, 1);
+  assert.deepEqual(Object.keys(t).sort(), ['collect', 'low', 'ship']);
   assert.ok(t.low >= 1);
 });
 test('schema 1 legacy state without demo property is compatible', () => {
@@ -70,7 +70,7 @@ test('schema 1 legacy state without demo property is compatible', () => {
   assert.equal(M.validate(state), state);
   assert.equal(c.demo, undefined);
 });
-test('referential validation rejects orphan order, disallowed tier, unsafe aggregate cost', () => {
+test('referential validation rejects orphan order, disallowed tier, invalid legacy field format', () => {
   const d = M.demoCycle(),
     s = { schema: 1, active: d.id, cycles: [d] };
   const old = d.orders[0].customerId;
@@ -85,8 +85,7 @@ test('referential validation rejects orphan order, disallowed tier, unsafe aggre
   d.tiers.push('__proto__');
   assert.throws(() => M.validate(s));
   d.tiers.pop();
-  p.cost = 100000000000;
-  p.pack = 1;
+  p.cost = -1;
   assert.throws(() => M.validate(s));
 });
 test('stale local revision rejected deterministically', () => {

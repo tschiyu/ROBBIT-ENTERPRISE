@@ -1,4 +1,4 @@
-export const VERSION = '2.1.0',
+export const VERSION = '2.3.0',
   SCHEMA = 1;
 export const uid = () => crypto.randomUUID();
 export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
@@ -63,6 +63,7 @@ export function template(c) {
     name,
     unit,
     sku: 'RB-' + String(i + 1).padStart(3, '0'),
+    // Legacy schema-1 compatibility fields. Never used for financial calculations.
     cost: null,
     pack: 0,
     prices: Object.fromEntries(c.tiers.map((t) => [t, t === '零售價' ? price * 100 : null])),
@@ -71,10 +72,22 @@ export function template(c) {
     note: '',
   }));
 }
-export const cost = (p) => (p.cost == null ? null : p.cost + p.pack);
 export const lineRevenue = (l) => l.qty * l.price;
 export const linesSum = (o) => o.lines.reduce((a, l) => a + lineRevenue(l), 0);
 export const total = (o) => linesSum(o) - o.discount + o.shipping;
+// Schema 1 is unchanged. A customer-paid shipment is a matched income/expense.
+export const shippingMode = (o) => o.shipping > 0 ? 'buyer' : o.shippingCost > 0 ? 'free' : 'none';
+export const shippingExpense = (o) => o.shipping > 0 ? o.shipping : o.shippingCost;
+export const shippingLabel = (o) => ({buyer: '客人自付運費', free: '免運（賣方負擔）', none: '無運費／自取'})[shippingMode(o)];
+export function shippingFields(mode, amount, old = null) {
+  if (!['buyer', 'free', 'none'].includes(mode)) throw Error('請選擇運費方式');
+  if (!Number.isSafeInteger(amount) || amount < 0 || amount > 100000000000) throw Error('運費金額不正確');
+  const fields = {shipping: mode === 'buyer' ? amount : 0, shippingCost: mode === 'none' ? 0 : amount};
+  // Preserve the original legacy snapshot if shipping was not changed.
+  if (old && shippingMode(old) === mode && old.shipping === fields.shipping && shippingExpense(old) === fields.shippingCost)
+    return {shipping: old.shipping, shippingCost: old.shippingCost};
+  return fields;
+}
 export const received = (o) => o.payments.reduce((a, p) => a + p.amount, 0);
 export const balance = (o) => total(o) - received(o);
 export const status = (o) =>
@@ -88,49 +101,63 @@ export const stock = (c, p) =>
         .flatMap((o) => o.lines)
         .filter((l) => l.productId === p.id)
         .reduce((a, l) => a + l.qty, 0);
+// Both explicit cycle expenses and shipping expenditure on valid orders are
+// included exactly once. Legacy unit/line costs never contribute to expenditure.
+export function expenseReport(c) {
+  const rows = c.expenses.map((e) => ({ ...e, source: 'manual' }));
+  for (const o of activeOrders(c))
+    if (shippingExpense(o) > 0)
+      rows.push({
+        id: o.id,
+        date: o.date,
+        name: '訂單 #' + o.id.slice(0, 8).toUpperCase() + ' ' + shippingLabel(o),
+        category: '出貨運費',
+        amount: shippingExpense(o),
+        note: '',
+        source: 'order',
+      });
+  return rows.sort((a, b) => b.date.localeCompare(a.date));
+}
 export function summary(c) {
-  let orders = activeOrders(c),
-    revenue = 0,
-    knownCost = 0,
-    unknown = 0,
+  const orders = activeOrders(c);
+  let revenue = 0,
     receipts = 0,
-    shippingCost = 0,
+    shippingCollected = 0,
+    freeShippingExpense = 0,
     units = 0;
   for (const o of orders) {
     revenue += total(o);
     receipts += received(o);
-    shippingCost += o.shippingCost;
-    for (const l of o.lines) {
-      units += l.qty;
-      if (l.cost == null) unknown += l.qty;
-      else knownCost += l.qty * l.cost;
-    }
+    shippingCollected += o.shipping;
+    if (shippingMode(o) === 'free') freeShippingExpense += shippingExpense(o);
+    for (const l of o.lines) units += l.qty;
   }
-  let expenses = c.expenses.reduce((a, e) => a + e.amount, 0);
+  const expenses = c.expenses.reduce((a, e) => a + e.amount, 0);
+  const orderShippingExpense = shippingCollected + freeShippingExpense;
+  const totalExpense = orderShippingExpense + expenses;
   return {
     revenue,
-    knownCost,
-    unknown,
     receipts,
     receivable: revenue - receipts,
-    shippingCost,
+    shippingCollected,
+    freeShippingExpense,
+    shippingExpense: orderShippingExpense,
     expenses,
+    totalExpense,
     units,
     orders: orders.length,
-    gross: unknown ? null : revenue - knownCost - shippingCost,
-    net: unknown ? null : revenue - knownCost - shippingCost - expenses,
+    net: revenue - totalExpense,
+    cashBalance: receipts - totalExpense,
   };
 }
 export function productReport(c) {
   let map = new Map();
   for (const o of activeOrders(c))
     for (const l of o.lines) {
-      let r = map.get(l.productId) || { name: l.name, qty: 0, revenue: 0, knownCost: 0, unknown: 0 };
+      let r = map.get(l.productId) || { name: l.name, qty: 0, revenue: 0 };
       r.name = l.name;
       r.qty += l.qty;
       r.revenue += lineRevenue(l);
-      if (l.cost == null) r.unknown += l.qty;
-      else r.knownCost += l.cost * l.qty;
       map.set(l.productId, r);
     }
   return [...map.values()].sort((a, b) => b.revenue - a.revenue);
@@ -211,7 +238,8 @@ export function validate(s) {
         c.tiers.length >= 1 &&
         c.tiers.length <= 20 &&
         c.tiers.every(
-          (t) => nonempty(t) && t.length <= 40 && !['__proto__', 'constructor', 'prototype'].includes(t),
+          (t) =>
+            nonempty(t) && t.length <= 40 && !['__proto__', 'constructor', 'prototype'].includes(t),
         ) &&
         new Set(c.tiers).size === c.tiers.length,
       '價格類別',
@@ -222,12 +250,11 @@ export function validate(s) {
     );
     for (const p of c.products)
       check(
-        (p.cost === null || amount(p.cost + p.pack)) &&
-          nonempty(p.name) &&
+        nonempty(p.name) &&
           str(p.unit) &&
           str(p.sku) &&
-          nullable(p.cost) &&
-          amount(p.pack) &&
+          (p.cost == null || amount(p.cost)) &&
+          (p.pack == null || amount(p.pack)) &&
           p.prices &&
           c.tiers.every((t) => Object.hasOwn(p.prices, t) && nullable(p.prices[t])) &&
           image(p.image) &&
@@ -267,9 +294,8 @@ export function validate(s) {
             qty(l.qty) &&
             l.qty > 0 &&
             amount(l.price) &&
-            nullable(l.cost) &&
-            Number.isSafeInteger(l.qty * l.price) &&
-            Number.isSafeInteger(l.qty * (l.cost || 0)),
+            (l.cost == null || amount(l.cost)) &&
+            Number.isSafeInteger(l.qty * l.price),
           '訂單品項',
         );
       for (const p of o.payments)
@@ -297,7 +323,7 @@ export function validate(s) {
           amount(e.amount) &&
           e.amount > 0 &&
           str(e.note),
-        '費用',
+        '支出',
       );
     const sum = summary(c);
     check(
@@ -313,7 +339,8 @@ export function dailySales(c, days = 14) {
   const by = new Map();
   for (const o of activeOrders(c)) by.set(o.date, (by.get(o.date) || 0) + total(o));
   const last =
-    [...by.keys()].sort().at(-1) || (today() < c.start ? c.start : today() > c.end ? c.end : today());
+    [...by.keys()].sort().at(-1) ||
+    (today() < c.start ? c.start : today() > c.end ? c.end : today());
   const end = new Date(last + 'T00:00:00Z'),
     out = [];
   for (let i = days - 1; i >= 0; i--) {
@@ -346,7 +373,6 @@ export function tasks(c) {
   return {
     collect: orders.filter((o) => balance(o) > 0).length,
     ship: orders.filter((o) => o.fulfillment === '未出貨').length,
-    missing: c.products.filter((p) => cost(p) === null).length,
     low: c.products.filter((p) => stock(c, p) !== null && stock(c, p) <= 5).length,
   };
 }
@@ -359,8 +385,6 @@ export function demoCycle() {
   c.demo = true;
   c.products = template(c);
   c.products.forEach((p, i) => {
-    p.cost = [105, 125, 135, 95, 110, 340, 275][i] * 100;
-    p.pack = 500;
     p.stock = [48, 45, 42, 40, 35, 15, 20][i];
     p.prices['批發價'] = Math.round((p.prices['零售價'] * 0.82) / 100) * 100;
     p.prices['廠商價'] = Math.round((p.prices['零售價'] * 0.74) / 100) * 100;
@@ -394,7 +418,7 @@ export function demoCycle() {
         unit: p.unit,
         qty: q + h,
         price: p.prices[customer.tier],
-        cost: cost(p),
+        cost: null,
       };
     });
     const o = {
@@ -406,7 +430,7 @@ export function demoCycle() {
       lines,
       discount: i % 3 ? 0 : 5000,
       shipping: i % 2 ? 6000 : 0,
-      shippingCost: i % 2 ? 5500 : 0,
+      shippingCost: i % 2 ? 6000 : i % 4 === 0 ? 5000 : 0,
       payments: [],
       fulfillment: k === 0 ? '未出貨' : k === 1 ? '已出貨' : '已交付',
       note: '示範訂單',
@@ -417,13 +441,23 @@ export function demoCycle() {
       o.payments.push({ id: uid(), date: o.date, amount: paid, method: '轉帳', note: '示範收款' });
     c.orders.push(o);
   });
-  c.expenses.push({
-    id: uid(),
-    date: now,
-    name: '示範廣告費',
-    category: '行銷',
-    amount: 18000,
-    note: '虛構資料',
-  });
+  c.expenses.push(
+    {
+      id: uid(),
+      date: now,
+      name: '示範進貨款',
+      category: '商品進貨',
+      amount: 530000,
+      note: '虛構資料',
+    },
+    {
+      id: uid(),
+      date: now,
+      name: '示範廣告費',
+      category: '行銷',
+      amount: 18000,
+      note: '虛構資料',
+    },
+  );
   return c;
 }

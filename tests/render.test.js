@@ -50,5 +50,16 @@ test('all static data-act and btn action names have implementation', () => {
   const html = ['home', 'products', 'orders', 'customers', 'finance', 'cycles', 'settings']
     .map((p) => evalPage(p))
     .join('');
-  for (const match of html.matchAll(/data-act="([^"]+)"/g)) assert.ok(supported.has(match[1]), match[1]);
+  for (const match of html.matchAll(/data-act="([^"]+)"/g))
+    assert.ok(supported.has(match[1]), match[1]);
+});
+
+test('overview, catalog, finance exclude unit cost, margin and missing-cost tasks', () => {
+  const html = ['home', 'products', 'orders', 'finance'].map((p) => evalPage(p)).join('');
+  assert.doesNotMatch(
+    html,
+    /待補成本|缺少成本|缺成本|成交成本|商品成本|單件總成本|毛利|單件價差|營業淨利|data-missing/,
+  );
+  for (const term of ['收支結餘', '總支出', '實收扣支出', '支出明細', '商品進貨', '查看訂單'])
+    assert.ok(html.includes(term), term);
 });

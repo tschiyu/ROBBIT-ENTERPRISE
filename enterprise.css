@@ -1035,3 +1035,30 @@ dialog {
     height: 30px;
   }
 }
+
+/* Three actionable dashboard tiles and a responsive three-figure statement. */
+.task-grid, .metrics.balance-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 760px) {
+  .task-grid, .metrics.balance-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .task-grid > :last-child, .metrics.balance-metrics > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Order shipping: one amount, explicit accounting effect. */
+.shipping-box {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #d9e0d6;
+  border-radius: 12px;
+  background: #f1f5ee;
+}
+.shipping-box h3, .shipping-box p { margin: 0; }
+.shipping-preview { font-weight: 700; color: #214d3b; overflow-wrap: anywhere; }
+.shipping-legacy { padding: 8px; background: #fff8e5; border-radius: 8px; }
+.shipping-box [hidden] { display: none !important; }

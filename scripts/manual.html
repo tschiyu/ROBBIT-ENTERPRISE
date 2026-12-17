@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="UTF-8"><title>ROBBIT ENTERPRISE V2.1.0｜操作手冊</title>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><title>ROBBIT ENTERPRISE V2.3.0｜操作手冊</title>
 <style>
 @page{size:210mm 297mm;margin:0}*{box-sizing:border-box}
 :root{--pine:#194836;--ink:#19392d;--muted:#536b60;--tan:#ae5b2a;--line:#d7e0d9}
@@ -51,14 +51,15 @@ hr{border:none;border-top:1px solid var(--line);margin:21px 0}
 .formula{font-weight:700;padding:12px 16px;border-radius:9px;background:#e8f0e6;color:#23553d;line-height:1.8}
 .checklist td:first-child{white-space:normal;width:130px}.checklist td{padding:13px 12px;font-size:15px}
 #p19 code{white-space:nowrap}#p19 .checklist td{padding:9px 12px}#p4 h2{margin:12px 0 6px}#p4 .flow{margin:12px 0}#p4 aside{margin-top:10px}#p11 main>figure img{max-width:100%;max-height:365px;object-fit:contain;background:#f5f6f0}#p16 main>figure{width:628px;margin:0 auto 14px}
-.cover .screen{width:86%;margin:0 auto}.toc a{padding:7px 0}.toc{margin-top:19px}
+.cover .screen{width:79%;margin:0 auto}.toc a{padding:7px 0}.toc{margin-top:19px}
 #p21 td:first-child{white-space:normal;width:163px}
 #p23 h2,#p26 h2{margin-top:15px}
 #p23 .split h2{margin-top:0}
 #p24 .split{margin-bottom:15px}
+#p28 figure{width:85%;margin:0 auto 9px}#p28 .lead{margin-bottom:10px}#p28 h2{margin:10px 0 5px}#p28 table{margin:6px 0}#p28 td,#p28 th{padding:6px 10px}#p28 aside{margin-top:8px;padding:10px 13px}#p28 p{margin:4px 0 7px}
 </style></head><body>
 <section class="cover" data-ch="USER MANUAL"><main>
-<div class="cover-b"><div><span>ROBBIT ENTERPRISE　 /　 V2.1.0</span><h1>營運管理操作手冊</h1><p>管理者與帳號　／　營運對帳　／　整本保存</p></div><img src="shot:logo"></div>
+<div class="cover-b"><div><span>ROBBIT ENTERPRISE　 /　 V2.3.0</span><h1>營運管理操作手冊</h1><p>管理者與帳號　／　營運收支　／　整本保存</p></div><img src="shot:logo"></div>
 <img class="screen" src="shot:dashboard">
 <div class="toc">
 <a href="#p2"><span>02</span>首次設定與上線</a><a href="#p4"><span>04</span>日後進版與 Actions</a>
@@ -69,6 +70,7 @@ hr{border:none;border-top:1px solid var(--line);margin:21px 0}
 <a href="#p21"><span>21</span>開放註冊與寄信設定</a><a href="#p22"><span>22</span>申請共同管理者</a>
 <a href="#p23"><span>23</span>核准、拒絕與停用</a><a href="#p24"><span>24</span>忘記密碼與重設</a>
 <a href="#p25"><span>25</span>修改密碼與維持登入</a><a href="#p26"><span>26</span>整本保存至雲端或本機</a>
+<a href="#p27"><span>27</span>登記實際支出</a><a href="#p28"><span>28</span>訂單運費與收支</a>
 </div>
 </main></section>
 <section data-ch="首次設定　/　01"><main>
@@ -110,7 +112,7 @@ supabase.com:5432/postgres?sslmode=require</pre>
 <p class="lead">適用於已有 main 與 origin 的 ROBBIT 工作目錄。新電腦先安裝 Git for Windows、Python 3.10 以上，並完成 GitHub 寫入驗證。</p>
 <ol><li>先下載最新帳本備份。將新版 ZIP 完整解壓到 Git 目錄外的新資料夾。雙擊解壓後的 <b>update.bat</b>。</li>
 <li>預設路徑正確就按 Enter，或貼入包含 .git 的工作目錄。確認畫面上的擁有者、儲存庫與 main 分支，再輸入 <b>Y</b> 並按 Enter。</li></ol>
-<pre><span class="dim">ROBBIT ENTERPRISE V2.1.0 - GitHub update</span>
+<pre><span class="dim">ROBBIT ENTERPRISE V2.3.0 - GitHub update</span>
 Git working directory
 [<b>D:\_GitHub_Owner_WorkSpace\_ROBBIT-ENTERPRISE_Github</b>]:
 <span class="dim">Origin: tschiyu/ROBBIT-ENTERPRISE
@@ -121,7 +123,7 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <div class="flow"><div><b>檢查與同步</b>驗證 ZIP、版本與手冊<br>僅允許快轉 main</div><div><b>更新檔案</b>複製發行清單<br>移除已淘汰追蹤檔</div><div><b>提交與推送</b>一般 commit、push<br>核對遠端提交編號</div></div>
 <h2>如何判斷網站已更新</h2>
 <p>Push 成功後，開啟 Actions → ROBBIT Enterprise，確認同一個 commit 的下列三個工作都成功。已登入 GitHub CLI 的電腦會自動追蹤工作，其他 Windows 電腦會嘗試開啟 Actions 網頁。</p>
-<div class="flow"><div><b>Test and package</b>程式、資料庫、瀏覽器測試和完整 ZIP</div><div><b>Prepare Pages<br>and migrate</b>檢查公開檔案、套用新 SQL、驗證 API</div><div><b>Deploy Pages</b>開啟輸出的網址，確認顯示 V2.1.0</div></div>
+<div class="flow"><div><b>Test and package</b>程式、資料庫、瀏覽器測試和完整 ZIP</div><div><b>Prepare Pages<br>and migrate</b>檢查公開檔案、套用新 SQL、驗證 API</div><div><b>Deploy Pages</b>開啟輸出的網址，確認顯示 V2.3.0</div></div>
 <aside>本版的測試環境指定為 Ubuntu 24.04。Push 成功後，仍要等 Deploy Pages 通過才算上線。若安裝 Chromium 失敗，請看第 19 頁。日常進版無須手動執行 SQL。</aside>
 </main></section>
 <section data-ch="管理者　/　登入"><main>
@@ -147,33 +149,32 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <h1>從待辦找到今天要處理的訂單</h1>
 <p class="lead">先看左上角的營運週期。所有數字都以目前選擇的週期為範圍，取消的訂單不計入。</p>
 <figure><img src="shot:dashboard"><figcaption>圖 03　示範帳本有 8 筆有效訂單。待收款 6 筆，待出貨 3 筆，兩種狀態可重疊。</figcaption></figure>
-<div class="split"><div><h2>收款與出貨</h2><p>按「待收款」可同時查看未收與部分收款的訂單。按「待出貨」只列出尚未出貨的有效訂單。兩個入口都會自動帶入篩選條件。</p></div><div><h2>商品與庫存</h2><p>「待補成本」查看商品成本未設定的品項。「低庫存」只列追蹤庫存且剩餘不超過 5 件的品項。點選後可直接編輯。</p></div></div>
+<div class="split"><div><h2>收款與出貨</h2><p>按「待收款」可同時查看未收與部分收款的訂單。按「待出貨」只列出尚未出貨的有效訂單。兩個入口都會自動帶入篩選條件。</p></div><div><h2>商品與庫存</h2><p>「低庫存」只列追蹤庫存且剩餘不超過 5 件的品項。收支結餘直接依本期收入與已登記支出計算。</p></div></div>
 <h2>核對營收與應收</h2>
 <div class="formula">NT$10,797 營收 − NT$5,948.50 已收 ＝ NT$4,848.50 應收</div>
 <p class="tiny">「每日銷售」以最近銷售日為終點，顯示最多 14 天。收款進度按金額計算。其他裝置操作後，按右上「重新整理」取得最新帳本。</p>
 </main></section>
 <section data-ch="日常操作　/　週期"><main>
 <h1>建立、複製及封存營運週期</h1>
-<p class="lead">每次預購活動建立一個週期，讓不同批次的訂單、收款、庫存與費用各自計算。</p>
+<p class="lead">每次預購活動建立一個週期，讓不同批次的訂單、收款、庫存與支出各自計算。</p>
 <figure style="width:620px;margin:0 auto 18px"><img src="shot:cycle"><figcaption>圖 04　按「+ 週期」。請把預設的起訖日期改成實際接單期間。</figcaption></figure>
-<ol><li>輸入週期名稱，設定開始日與結束日。訂單和費用日期必須在區間內。若已有資料，縮短日期可能因既有訂單超出範圍而被拒絕。</li>
-<li>第一次可選「年節限定參考商品」，帶入七項商品及參考售價，成本留空。也可從空白開始，或複製指定正式週期的商品、照片、成本與價格。</li>
-<li>按「儲存」後會切換到新週期。複製商品時，總可供數量會重設。客戶、訂單、收款、費用及分享均需依本期建立。</li></ol>
+<ol><li>輸入週期名稱，設定開始日與結束日。訂單和支出日期必須在區間內。若已有資料，縮短日期可能因既有訂單超出範圍而被拒絕。</li>
+<li>第一次可選「年節限定參考商品」，帶入七項商品及參考售價。也可從空白開始，或複製指定正式週期的商品、照片與價格。</li>
+<li>按「儲存」後會切換到新週期。複製商品時，總可供數量會重設。客戶、訂單、收款、支出及分享均需依本期建立。</li></ol>
 <h2>結束活動時</h2>
 <p>「週期 → 封存」會關閉主要帳務編輯入口。可繼續檢視、匯出與管理分享。需要補登收款時，先按「重新開啟」。過了結束日不會自動封存。</p>
 <aside>封存後既有分享仍可使用到期。若要終止查帳，請另行撤銷。刪除週期前請先備份，系統會要求輸入完整名稱確認。</aside>
 </main></section>
 <section data-ch="日常操作　/　商品"><main>
-<h1>設定售價、成本與可供數量</h1>
+<h1>設定售價與可供數量</h1>
 <p class="lead">在「商品」搜尋名稱、規格或 SKU。按「新增商品」，或在商品卡按「編輯」。</p>
-<div class="split wide"><figure><img src="shot:product"><figcaption>圖 05　商品編輯畫面。此處示範的成本與價差均為虛構資料。</figcaption></figure>
+<div class="split wide"><figure><img src="shot:product"><figcaption>圖 05　商品編輯畫面。只需設定各類別售價與庫存。</figcaption></figure>
 <div><h2>品項與價格</h2><p>商品名稱必填。SKU 可留空，填寫時同一週期不可重複。規格可填 300g、1 組等。</p>
 <p>「價格類別」每行增加一個名稱。保留既有項目，最多 20 類。空白售價需在開單時補填。</p>
-<h2>成本如何計算</h2><p>每件商品成本加上單件包裝成本，就是帶入訂單的成交成本。圖中示例為 105 + 5 = 110 元。</p>
-<p>成本未知請留空。填 0 會被視為確定零成本。既有訂單保留當時的價格及成本。</p>
+<h2>進貨與其他支出</h2><p>商品卡保留所有類別售價。實際進貨、包裝等付款在「財務 → 新增支出」登記。既有訂單保留當時的成交價格。</p>
 <h2>庫存與照片</h2><p>總可供數量留空表示不追蹤。填 48 且有效訂單售出 12 件，剩餘 36 件。超量預購會要求確認。</p>
 <p>可從相簿選照片，原圖不超過 30 MB，最長邊縮至 720 px。若無法解碼，請使用 JPEG 或 PNG。</p></div></div>
-<aside>商品已被歷史訂單使用時不能刪除。商品卡的單件價差未扣整單折扣、運費或其他營業費用。勿把進貨價與私人資訊填在客戶能看到的品名或規格。</aside>
+<aside>商品已被歷史訂單使用時不能刪除。勿把進貨價與私人資訊填在客戶能看到的品名或規格。</aside>
 </main></section>
 <section data-ch="日常操作　/　開單"><main>
 <h1>建立訂單，選填第一筆收款</h1>
@@ -181,8 +182,8 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <div class="split wide"><figure><img src="shot:create-order"><figcaption>圖 06　新訂單範例。建立時可一併登記今天收到的款項。</figcaption></figure>
 <div><ol><li><b>確認日期及客戶</b><br>選擇既有客戶，或「快速新增客戶」。同名客戶請核對聯絡方式或識別碼。</li>
 <li><b>核對價格類別</b><br>選擇既有客戶會帶入預設定價。切換價格類別時會更新品項的銷售單價。</li>
-<li><b>加入商品</b><br>每列選一個商品，輸入正整數數量。按「加入商品」可新增多列。單價及成本可覆寫。</li>
-<li><b>區分兩種運費</b><br>收取運費會加到應收總額。實際出貨成本只用來計算利潤。</li>
+<li><b>加入商品</b><br>每列選一個商品，輸入正整數數量。按「加入商品」可新增多列。銷售單價可手動調整。</li>
+<li><b>區分兩種運費</b><br>客人自付運費加入應收且同額列支；免運只列實際支出。無運費則不必填寫。第 28 頁有範例。</li>
 <li><b>登記首款</b><br>尚未付款就填 0。若填入金額，收款日期為今天。要補登其他日期，先存訂單，再另行收款。</li>
 <li><b>檢查底部合計</b><br>整單折扣不能高於品項總額。已收不得超過訂單金額。按「儲存」完成。</li></ol></div></div>
 <aside class="ok">圖中每件 200 元，兩件共 400 元。首款 150 元，餘款 250 元。這筆試填示例未存入後續對帳範例。</aside>
@@ -194,7 +195,7 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <div class="split wide"><figure><img src="shot:payment"><figcaption>圖 08　尚欠 1,040 元，本次只收 100 元。</figcaption></figure>
 <div><h2>登記收款</h2><p>按該列「收款」。金額預設為全部餘款，可改為部分金額，選日期與方式再按「登記收款」。可在週期結束後收款。</p>
 <h2>更新出貨狀態</h2><p>從「出貨」或「詳細 → 更改出貨狀態」選未出貨、已出貨或已交付。出貨狀態與收款進度各自管理。</p></div></div>
-<aside>收款登錯時，到「詳細 → 收款記錄 → 移除」再重登。此操作不會實際退款。取消訂單前須先處理已收款。取消後不計營收及庫存，客戶也看不到該單。</aside>
+<aside>收款登錯時，到「詳細 → 收款記錄 → 移除」再重登。此操作不會實際退款。取消訂單前須先處理已收款。取消後不計營收、該單運費及庫存，客戶也看不到該單。若運費已支付且無法取回，請另登支出。</aside>
 </main></section>
 <section data-ch="客戶管理　/　核對收件人"><main>
 <h1>核對客戶與本期帳款</h1>
@@ -242,14 +243,13 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <p>仍有差異時，請把訂單編號、付款日期與金額交給店家確認。此頁無法修改訂單或執行付款。</p></div></div>
 </main></section>
 <section data-ch="管理者　/　報表"><main>
-<h1>核對毛利、淨利與應收帳款</h1>
-<p class="lead">財務依訂單所屬週期彙總。這份報表提供營運參考，未涵蓋正式會計、稅務與發票作業。</p>
-<figure><img src="shot:finance"><figcaption>圖 14　「財務」上方列出本期損益與收款。部分商品的成交成本未填時，利潤會顯示未設定。</figcaption></figure>
-<div class="formula">訂單營收 ＝ 品項小計 − 整單折扣 ＋ 收取運費<br>毛利 ＝ 營收 − 成交商品成本 − 實際出貨成本<br>營業淨利 ＝ 毛利 − 其他營業費用　　應收 ＝ 營收 − 已收</div>
-<h2>費用及匯出</h2>
-<p>按「新增費用」，登記廣告、交通等額外支出。已列在商品或出貨成本的支出不要再列。商品銷售分析未分攤整單折扣與運費，與週期毛利可能不同。</p>
-<p>可匯出損益、商品銷售、客戶帳款、訂單、品項、收款及費用 CSV。商品頁另有商品資料 CSV。按「列印／PDF」可在瀏覽器選另存 PDF。</p>
-<aside>如有成交成本缺漏，請編輯原訂單補登。只調商品卡不會回寫歷史成交成本。內部報表及備份檔可能包含成本和客戶資料，請妥善保存。</aside>
+<h1>核對收入、支出與收支結餘</h1>
+<p class="lead">財務以所選週期為範圍。收支結餘以銷售收入及已登記支出計算，並另列已收與未收。</p>
+<figure><img src="shot:finance"><figcaption>圖 14　財務頁顯示銷售收入、總支出及收支結餘，並提供七種 CSV。</figcaption></figure>
+<div class="formula">銷售收入 ＝ 品項小計 − 整單折扣 ＋ 收取運費<br>總支出 ＝ 登記支出 ＋ 客人自付運費支出 ＋ 免運支出<br>收支結餘 ＝ 銷售收入 − 總支出<br>實收扣支出 ＝ 已收款 − 總支出</div>
+<h2>收款及報表</h2><p>應收帳款 ＝ 銷售收入 − 已收款。已有收入尚未收到款時，可同時核對結餘與實收金額。商品分析只彙總各品項銷售額，未分攤折扣與運費。</p>
+<p>可匯出收支表、商品銷售、客戶帳款、訂單、品項、收款與支出 CSV。商品頁另有商品資料 CSV。按「列印／PDF」可另存報表。支出登記詳見第 27 頁。</p>
+<aside>總支出為已登記的金額。尚未登記的付款不會自動扣除，請定期核對單據及銀行帳款。</aside>
 </main></section>
 <section data-ch="管理者　/　資料保護"><main>
 <h1>備份、還原與多裝置使用</h1>
@@ -294,13 +294,13 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <p class="lead">建議用兩個瀏覽器視窗，管理者使用原視窗，客戶使用無痕視窗。測試時請使用虛構名稱及金額。</p>
 <div class="flow"><div><b>管理者</b>建立兩位測試客戶<br>分別新增訂單</div><div><b>客戶 A</b>驗證對帳單<br>核對收款變化</div><div><b>管理者</b>撤銷與重新查詢<br>核對備份後再使用</div></div>
 <table class="checklist"><tr><th>檢查項目</th><th>預期結果</th></tr>
-<tr><td>01　版本</td><td>正式站登入後可見 V2.1.0。右上角「?」可開啟同版手冊。</td></tr>
+<tr><td>01　版本</td><td>正式站登入後可見 V2.3.0。右上角「?」可開啟同版手冊。</td></tr>
 <tr><td>02　隔離</td><td>用獨立的正式測試週期建立 A 與 B。兩筆訂單使用不同商品和金額。只替 A 建立分享。勿用內建示範週期測試外部分享。</td></tr>
-<tr><td>03　權限</td><td>無痕視窗打開 A 連結。錯誤碼不顯示資料，正確碼只顯示 A 的有效訂單。沒有 B、成本、聯絡資料、內部備註與修改按鈕。</td></tr>
+<tr><td>03　權限</td><td>無痕視窗打開 A 連結。錯誤碼不顯示資料，正確碼只顯示 A 的有效訂單。沒有 B、內部支出、聯絡資料、內部備註與修改按鈕。</td></tr>
 <tr><td>04　收款</td><td>管理者為 A 登記部分收款。客戶按「重新整理」後，看見新增還款，未付金額等額下降。B 的款項維持不變。</td></tr>
 <tr><td>05　停用</td><td>管理者撤銷後，客戶重新整理會回到輸入頁，舊組合失效。若要再傳給同一人，須重新發行。</td></tr>
 <tr><td>06　收尾</td><td>清除測試前，確認是測試週期並備份。回到正式週期，核對帳務，確認所有分享對象無誤。</td></tr></table>
-<aside>本手冊使用測試帳號、虛構交易及隔離的 PostgreSQL 測試環境製作。手冊中的訂單、售價、成本與畫面日期均不代表店家的實際交易或正式站部署結果。</aside>
+<aside>本手冊使用測試帳號、虛構交易及隔離的 PostgreSQL 測試環境製作。手冊中的訂單、售價、支出與畫面日期均不代表店家的實際交易或正式站部署結果。</aside>
 </main></section>
 <section data-ch="帳號設定　 /　主管理者"><main>
 <h1>讓新成員收到驗證信</h1>
@@ -349,7 +349,7 @@ Execute all steps? [y/N] <b>Y</b></pre>
 </div>
 <h2>停用與恢復</h2>
 <p>由主管理者在「管理成員」按「停用」並確認。伺服器將拒絕該帳號後續的帳本請求。要恢復已停用或未通過的人員，在「未通過與已停用」核對信箱，再按「恢復權限」並確認。</p>
-<aside>共同管理者可以看成本與利潤、編輯及還原整本帳、建立客戶分享，也能審核其他新申請。停用不會收回已下載資料。若有需要，請另到「備份」撤銷既有客戶分享。</aside>
+<aside>共同管理者可以看收入、支出及結餘、編輯及還原整本帳、建立客戶分享，也能審核其他新申請。停用不會收回已下載資料。若有需要，請另到「備份」撤銷既有客戶分享。</aside>
 </main></section>
 <section data-ch="密碼　 /　未登入"><main>
 <h1>忘記密碼時，用信件重設</h1>
@@ -386,12 +386,40 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <p class="lead">電腦版的磁碟片圖示位於右上方設定鈕旁。手機版位於右上角「?」左側。日常表單仍須先按「儲存」。上方保存會處理所有已儲存的週期。</p>
 <h2>雲端版　／　保存至雲端</h2>
 <figure><img src="shot:save-top"><figcaption>圖 24　「重新整理」右側的磁碟片可直接建立快照。</figcaption></figure>
-<p>按一次即可保存所有正式週期，包括商品照片、價格、客戶、訂單、收款與費用。到「備份 → 雲端快照」找「整本保存」，以時間和帳本版本辨認。自訂名稱可用「建立雲端備份」。</p>
+<p>按一次即可保存所有正式週期，包括商品照片、價格、客戶、訂單、收款與支出。到「備份 → 雲端快照」找「整本保存」，以時間和帳本版本辨認。自訂名稱可用「建立雲端備份」。</p>
 <figure><img src="shot:snapshots"><figcaption>圖 25　最新快照排在最上方，清單顯示最近 100 筆。還原會取代目前帳本並撤銷所有客戶分享。</figcaption></figure>
 <h2>本機版　／　保存至本機</h2>
 <figure><img src="shot:local-save"><figcaption>圖 26　本機版同一個圖示會下載這個瀏覽器的完整 JSON。</figcaption></figure>
 <p>至瀏覽器「下載」確認檔案。要移轉裝置，請在目標裝置的「備份」按「選擇 JSON 還原」，先核對帳本再確認。若雲端版也需要本機檔，可按「備份 → 下載完整備份」。</p>
 <aside>雲端保存排除示範週期。兩種保存都不包含管理者帳號、密碼、登入憑證或客戶查閱碼。JSON 含商業資料，請勿放進公開儲存庫。若版本衝突，請先重新整理並核對資料。</aside>
+</main></section>
+
+<section data-ch="管理者　/　支出登記"><main>
+<h1>登記進貨與實際支出</h1>
+<p class="lead">選好營運週期，再到「財務 → 新增支出」。手機或電腦使用相同欄位。</p>
+<div class="split wide">
+<figure><img src="shot:expense"><figcaption>圖 27　輸入實際付款資料。圖中的 1,800 元為虛構示例。</figcaption></figure>
+<div><h2>登記一筆支出</h2>
+<ol><li>選日期和類別，例如商品進貨、出貨運費或包裝耗材。</li><li>填支出名稱及正數金額。需要時加備註，再按「儲存」。</li><li>在支出明細核對。手動登記項目可編輯或刪除；訂單運費可點「查看訂單」修改原單。</li></ol></div></div>
+<h2>核對支出，避免重複計入</h2>
+<div class="split"><figure><img src="shot:finance-mobile-metrics"><figcaption>圖 28　手機版會立即顯示收入、總支出與結餘。</figcaption></figure><div><p>若銷售收入 28,400 元，登記進貨 18,000 元，有效訂單兩種運費支出合計 400 元，總支出為 18,400 元，收支結餘為 10,000 元。</p><p>兩種訂單運費都會自動列支，勿另登同筆支出。取消後如已付款且無法取回，請另登支出。</p></div></div>
+<aside>既有帳本可直接沿用。V2.3.0 不再用歷史商品單件成本或訂單成交成本計算損益。原始相容欄位仍保留。若先前有實際進貨支出尚未登記，核對憑證再新增，請勿將已登記的支出重複計入。</aside>
+</main></section>
+
+<section data-ch="管理者　/　訂單運費"><main>
+<h1>客人自付運費與免運</h1>
+<p class="lead">新增或編輯訂單時，選擇「運費方式」，只輸入一次金額。畫面即時預覽運費收入及支出，訂單合計也會同步更新。</p>
+<figure><img src="shot:shipping-buyer"><figcaption>圖 29　客人自付運費：收 60 元，收入與支出各增加 60 元。</figcaption></figure>
+<figure><img src="shot:shipping-free"><figcaption>圖 30　免運：不向客人收費，只計入 60 元實際支出。</figcaption></figure>
+<h2>以商品銷售額 400 元、無折扣為例</h2>
+<table><tr><th>運費方式</th><th>訂單應收／收入</th><th>運費支出</th><th>結餘*</th></tr>
+<tr><td>客人自付 60 元</td><td>460 元</td><td>60 元</td><td>400 元</td></tr>
+<tr><td>免運，賣方付 60 元</td><td>400 元</td><td>60 元</td><td>340 元</td></tr>
+<tr><td>無運費／自取</td><td>400 元</td><td>0 元</td><td>400 元</td></tr></table>
+<p class="tiny">* 未計其他支出；已收及應收仍以實際收款紀錄計算。</p>
+<h2>財務及舊訂單核對方式</h2>
+<p>兩種運費從有效訂單自動列支。舊單有收取運費時同額列支，否則依原實際運費列支。原始金額與收款不自動改寫；舊單兩欄不同時可在訂單詳細或編輯核對。修改運費後以新方式保存。</p>
+<aside>客戶只看到自己的應付運費與帳款。取消後若已支付且無法取回，另登實際支出。舊帳若重複手動登記，先備份核對再清理。</aside>
 </main></section>
 
 <script>
@@ -400,7 +428,7 @@ pages.forEach((p,i)=>{
  const num=String(i+1).padStart(2,'0');
  p.id='p'+(i+1);
  p.insertAdjacentHTML('afterbegin',`<header><b>ROBBIT ENTERPRISE</b><span>${p.dataset.ch}</span></header>`);
- p.insertAdjacentHTML('beforeend',`<footer><a href="#p1">ROBBIT　 /　 V2.1.0　　返回目錄</a><strong>${num}　 /　 ${pages.length}</strong></footer>`);
+ p.insertAdjacentHTML('beforeend',`<footer><a href="#p1">ROBBIT　 /　 V2.3.0　　返回目錄</a><strong>${num}　 /　 ${pages.length}</strong></footer>`);
 });
 </script>
 </body></html>

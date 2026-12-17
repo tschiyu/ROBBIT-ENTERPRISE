@@ -981,7 +981,7 @@ dialog::backdrop {
 }
 .line-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 7px;
 }
 .totals {
@@ -1402,7 +1402,7 @@ dialog::backdrop {
     padding: 12px;
   }
   .dialog-body .line-grid {
-    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 5px;
   }
   .line-grid input {

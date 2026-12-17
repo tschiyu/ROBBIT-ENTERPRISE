@@ -379,7 +379,7 @@ function team() {
   const owner = cloud.role === 'owner';
   const head = heading(
     '管理者與帳號',
-    '共同管理者能查看成本、編輯訂單、還原帳本及審核新申請。',
+    '共同管理者能查看收支、編輯訂單、還原帳本及審核新申請。',
     btn('更新名單', 'team-refresh'),
   );
   const self = `<section class="panel account-card"><div class="account-summary"><span class="account-symbol">${icon('shield')}</span><div><div class="kicker">我的帳號　·　${roleName()}</div><strong>${E(cloudUser)}</strong></div></div>
@@ -450,7 +450,7 @@ function decideMember(action, id) {
   const positive = ['restore', 'approve'].includes(action);
   const word = reviewActions[action];
   const notice = positive
-    ? '對方將可查看成本與利潤、編輯全部正式週期、備份與還原帳本、分享對帳單及審核新申請。'
+    ? '對方將可查看收入、支出及結餘、編輯全部正式週期、備份與還原帳本、分享對帳單及審核新申請。'
     : action === 'revoke'
       ? '停用後，系統會拒絕這個帳號的後續帳本請求。已取得的資料及已發出的客戶分享不會自動收回。'
       : '對方將無法登入帳本。若日後要開放權限，須由主管理者恢復。';
@@ -592,7 +592,7 @@ function shareWindow(id) {
     <p>請核對下列訂單與收件人。這位客戶也能查閱本週期後續新增的訂單與還款。</p>
     <div class="scope-list">${orders.map((o) => `<div class="rowline"><span>#${E(o.id.slice(0, 8).toUpperCase())} · ${E(o.date)}</span><strong>${F(M.total(o))}</strong></div>`).join('') || '目前沒有有效訂單'}</div>
     ${field('查閱期限', `<select name="days">${[1, 7, 30, 90].map((n) => opt(n, n + ' 天', n === 7)).join('')}</select>`)}
-    <p class="muted">僅顯示本人訂單、成交單價、折扣、運費、出貨狀態及還款。成本、其他客戶、電話、定價類別與內部備註均不提供。</p>`,
+    <p class="muted">僅顯示本人訂單、成交單價、折扣、運費、出貨狀態及還款。支出、其他客戶、電話、定價類別與內部備註均不提供。</p>`,
     orders.length
       ? async (fd) => {
           const { token, code } = credentials();
@@ -898,10 +898,7 @@ function filterRows() {
           dateTo,
         });
     }
-    if (page === 'products' && productFilter !== 'all')
-      fits =
-        fits &&
-        (productFilter === 'missing' ? el.dataset.missing === 'true' : el.dataset.low === 'true');
+    if (page === 'products' && productFilter !== 'all') fits = fits && el.dataset.low === 'true';
     el.hidden = !fits;
     if (fits) count++;
   });
@@ -923,7 +920,7 @@ function home() {
   if (!x)
     return (
       heading('營運總覽', '建立週期，即可開始營運管理') +
-      `<section class="hero onboarding"><div><span class="eyebrow">ROBBIT ENTERPRISE</span><h2>開始你的第一個銷售活動</h2><p>建立週期、商品與價格，接著登記訂單及收款。</p><div class="actions">${btn(icon('plus') + ' 建立第一個週期', 'cycle-new', '', 'primary')}${btn('體驗示範週期', 'demo-new', '', 'outline')}</div></div><img src="assets/logo.webp" alt="ROBBIT 品牌 Logo"></section><div class="grid2"><section class="panel"><h2>第一次使用</h2><ol class="setup-list"><li>建立營運週期及期間</li><li>載入參考商品或自行建立商品</li><li>輸入成本、價格、庫存與客戶</li><li>建立訂單並登記收款</li></ol></section><section class="panel"><h2>資料備份</h2><p class="muted">${cloud ? '可還原原有 JSON 或雲端快照。此操作會取代全部正式週期。' : '本機自動儲存，請定期下載 JSON。正式雲端版可分享對帳單。'}</p>${btn('前往備份管理', 'nav', 'settings')} ${cloud && legacyAvailable ? btn('下載此裝置舊資料', 'legacy') : ''}</section></div>`
+      `<section class="hero onboarding"><div><span class="eyebrow">ROBBIT ENTERPRISE</span><h2>開始你的第一個銷售活動</h2><p>建立週期、商品與價格，接著登記訂單及收款。</p><div class="actions">${btn(icon('plus') + ' 建立第一個週期', 'cycle-new', '', 'primary')}${btn('體驗示範週期', 'demo-new', '', 'outline')}</div></div><img src="assets/logo.webp" alt="ROBBIT 品牌 Logo"></section><div class="grid2"><section class="panel"><h2>第一次使用</h2><ol class="setup-list"><li>建立營運週期及期間</li><li>載入參考商品或自行建立商品</li><li>輸入價格、庫存與客戶</li><li>建立訂單並登記收款</li></ol></section><section class="panel"><h2>資料備份</h2><p class="muted">${cloud ? '可還原原有 JSON 或雲端快照。此操作會取代全部正式週期。' : '本機自動儲存，請定期下載 JSON。正式雲端版可分享對帳單。'}</p>${btn('前往備份管理', 'nav', 'settings')} ${cloud && legacyAvailable ? btn('下載此裝置舊資料', 'legacy') : ''}</section></div>`
     );
   let s = M.summary(x),
     r = M.productReport(x),
@@ -938,8 +935,8 @@ function home() {
         (x.closed ? '' : btn(icon('plus') + ' 新增訂單', 'order-new', '', 'primary')),
     ) +
     `<div class="hero summary-strip"><div><span>${E(x.name)}</span><strong>${x.closed ? '週期已封存' : t.collect === 0 && t.ship === 0 ? '目前沒有待收款或待出貨訂單' : '待收款 ' + t.collect + ' 筆，待出貨 ' + t.ship + ' 筆'}</strong></div><div class="actions">${btn('查看全部訂單 ' + icon('arrow'), 'nav', 'orders', 'hero-btn')}${x.closed ? '' : btn('建立商品', 'product-new', '', 'hero-secondary')}</div></div>` +
-    `<div class="metrics">${metric('銷售營收', F(s.revenue), '含運費、扣除折扣', '', 'chart')}${metric('已收款', F(s.receipts), '實收款項', 'green', 'wallet')}${metric('應收帳款', F(s.receivable), u.length + ' 位客戶待收', 'red', 'clock')}${metric('估計營業淨利', s.net == null ? '待補成本' : F(s.net), s.unknown ? s.unknown + ' 件缺少成本' : '扣除成本與費用', s.net !== null && s.net < 0 ? 'red' : 'green', 'chart')}</div>` +
-    `<section class="panel task-panel"><div class="panel-top"><h2>營運待辦</h2></div><div class="task-grid">${actionTile('待收款', t.collect, '未收／部分收款', 'wallet', 'task-orders', 'collect', 'warm')}${actionTile('待出貨', t.ship, '尚未出貨訂單', 'truck', 'task-orders', 'ship')}${actionTile('待補成本', t.missing, '商品成本未設定', 'alert', 'task-products', 'missing', 'warm')}${actionTile('低庫存', t.low, '剩餘 ≤ 5 件', 'box', 'task-products', 'low')}</div></section>` +
+    `<div class="metrics">${metric('銷售營收', F(s.revenue), '含運費、扣除折扣', '', 'chart')}${metric('已收款', F(s.receipts), '實收款項', 'green', 'wallet')}${metric('應收帳款', F(s.receivable), u.length + ' 位客戶待收', 'red', 'clock')}${metric('收支結餘', F(s.net), '銷售收入 − 已登記支出', s.net < 0 ? 'red' : 'green', 'chart')}</div>` +
+    `<section class="panel task-panel"><div class="panel-top"><h2>營運待辦</h2></div><div class="task-grid">${actionTile('待收款', t.collect, '未收／部分收款', 'wallet', 'task-orders', 'collect', 'warm')}${actionTile('待出貨', t.ship, '尚未出貨訂單', 'truck', 'task-orders', 'ship')}${actionTile('低庫存', t.low, '剩餘 ≤ 5 件', 'box', 'task-products', 'low')}</div></section>` +
     `<div class="grid2">${salesTrend(x)}<section class="panel"><div class="panel-top"><div><h2>收款進度</h2><p class="muted">有效訂單的累計收款</p></div>${badge(Math.round(ratio) + '%')}</div><div class="receipt-value">${F(s.receipts)} <span>/ ${F(s.revenue)}</span></div><div class="bar big"><span style="width:${ratio}%"></span></div>${
       u.length
         ? u
@@ -987,7 +984,7 @@ function products() {
   return (
     heading(
       '商品管理',
-      x.products.length + ' 項商品 · 成本、售價與庫存',
+      x.products.length + ' 項商品 · 售價與庫存',
       x.closed
         ? ''
         : btn('價格類別', 'tier-edit', '', '') +
@@ -995,7 +992,6 @@ function products() {
     ) +
     `<section class="panel filter-panel"><div class="filter"><div class="search-box">${icon('search')}<input id="search" placeholder="搜尋品名、規格或 SKU" aria-label="搜尋商品"></div><select id="product-filter" aria-label="商品篩選">${[
       ['all', '全部商品'],
-      ['missing', '待補成本'],
       ['low', '低庫存'],
     ]
       .map(([v, n]) => opt(v, n))
@@ -1010,14 +1006,13 @@ function products() {
       )}</select></div><div class="filter-bottom"><span id="result-count"></span><div class="actions">${x.closed ? '' : btn('載入商品範本', 'template', '', 'small ghost')}${btn('匯出商品資料', 'export', 'catalog', 'small ghost')}</div></div></section><div class="product-grid">${ps
       .map((p) => {
         const n = M.stock(x, p),
-          co = M.cost(p),
           price = p.prices[x.tiers[0]];
-        return `<article class="product" data-search="${E([p.name, p.sku, p.unit].join(' '))}" data-missing="${co === null}" data-low="${n !== null && n <= 5}"><div class="photo">${p.image ? `<img loading="lazy" src="${E(p.image)}" alt="${E(p.name)}">` : icon('box')}<span class="photo-badge">${n === null ? '未追蹤庫存' : n <= 5 ? '低庫存 · ' + n : '在庫 ' + n}</span></div><div class="product-body"><div class="product-title"><h3>${E(p.name)}</h3><div class="muted">${E(p.unit || '無規格')} · ${E(p.sku || '無 SKU')}</div></div><div class="product-primary"><span>${E(x.tiers[0])}</span><strong>${F(price)}</strong></div><div class="prices"><div><span>單件總成本</span><strong class="${co === null ? 'red' : ''}">${F(co)}</strong></div>${x.tiers
+        return `<article class="product" data-search="${E([p.name, p.sku, p.unit].join(' '))}" data-low="${n !== null && n <= 5}"><div class="photo">${p.image ? `<img loading="lazy" src="${E(p.image)}" alt="${E(p.name)}">` : icon('box')}<span class="photo-badge">${n === null ? '未追蹤庫存' : n <= 5 ? '低庫存 · ' + n : '在庫 ' + n}</span></div><div class="product-body"><div class="product-title"><h3>${E(p.name)}</h3><div class="muted">${E(p.unit || '無規格')} · ${E(p.sku || '無 SKU')}</div></div><div class="product-primary"><span>${E(x.tiers[0])}</span><strong>${F(price)}</strong></div><div class="prices">${x.tiers
           .slice(1)
           .map((t) => `<div><span>${E(t)}</span><strong>${F(p.prices[t])}</strong></div>`)
           .join(
             '',
-          )}<div><span>首類別單件價差</span><strong class="${price !== null && co !== null && price < co ? 'red' : 'green'}">${F(price === null || co === null ? null : price - co)}</strong></div></div>${x.closed ? '' : `<div class="actions product-actions">${btn('編輯', 'product-edit', p.id, 'small')}${btn('刪除', 'product-delete', p.id, 'small danger ghost')}</div>`}</div></article>`;
+          )}</div>${x.closed ? '' : `<div class="actions product-actions">${btn('編輯', 'product-edit', p.id, 'small')}${btn('刪除', 'product-delete', p.id, 'small danger ghost')}</div>`}</div></article>`;
       })
       .join(
         '',
@@ -1093,25 +1088,26 @@ function finance() {
     s = M.summary(x),
     pr = M.productReport(x),
     cr = M.customerReport(x),
-    os = M.activeOrders(x);
+    os = M.activeOrders(x),
+    er = M.expenseReport(x);
   return (
     heading(
       '財務報表',
       E(x.name) + ' ｜ ' + E(x.start) + ' ～ ' + E(x.end),
-      (x.closed ? '' : btn('＋ 新增費用', 'expense-new', '', 'primary')) +
+      (x.closed ? '' : btn('＋ 新增支出', 'expense-new', '', 'primary')) +
         btn('列印／PDF', 'print', '', ''),
     ) +
-    `<div class="metrics">${metric('營收', F(s.revenue))}${metric('已知商品成本', F(s.knownCost), s.unknown ? s.unknown + ' 件缺少成本' : '成交成本快照')}${metric('毛利', F(s.gross), '營收 − 商品成本 − 出貨成本')}${metric('營業淨利', F(s.net), '毛利 − 其他費用', 'green')}</div>${s.unknown ? `<div class="notice">有 ${s.unknown} 件商品未填成交成本，毛利／淨利暫不計算；請編輯原訂單補登成本。</div>` : ''}
- <div class="grid2"><section class="panel"><h2>週期損益表</h2>${[
+    `<div class="metrics balance-metrics">${metric('銷售收入', F(s.revenue), '含收取運費、扣除折扣')}${metric('總支出', F(s.totalExpense), '登記支出 ＋ 訂單運費', 'red')}${metric('收支結餘', F(s.net), '銷售收入 − 總支出', s.net < 0 ? 'red' : 'green')}</div>
+ <div class="grid2"><section class="panel"><h2>週期收支表</h2>${[
    ['商品銷售額', os.reduce((a, o) => a + M.linesSum(o), 0)],
    ['折扣', -os.reduce((a, o) => a + o.discount, 0)],
-   ['向客戶收取運費', os.reduce((a, o) => a + o.shipping, 0)],
-   ['銷售營收', s.revenue],
-   ['已知商品成本', -s.knownCost],
-   ['實際出貨成本', -s.shippingCost],
-   ['毛利', s.gross],
-   ['其他營業費用', -s.expenses],
-   ['營業淨利', s.net],
+   ['向客戶收取運費', s.shippingCollected],
+   ['銷售收入', s.revenue],
+   ['登記支出', -s.expenses],
+   ['客人自付運費支出', -s.shippingCollected],
+   ['免運支出', -s.freeShippingExpense],
+   ['總支出', -s.totalExpense],
+   ['收支結餘', s.net],
  ]
    .map(
      ([k, v], i) =>
@@ -1121,25 +1117,17 @@ function finance() {
    ['訂單營收', s.revenue],
    ['已收款', s.receipts],
    ['應收帳款', s.receivable],
+   ['實收扣支出', s.cashBalance],
  ]
    .map(([k, v]) => `<div class="rowline"><span>${k}</span><strong>${F(v)}</strong></div>`)
    .join(
      '',
-   )}<p class="muted">收款依所屬訂單週期歸集，包含週期後收款。不是現金流量表；費用為登錄的營業費用。</p><h3>報表匯出</h3><div class="actions">${['summary', 'products', 'customers', 'orders', 'lines', 'payments', 'expenses'].map((id, i) => btn(['損益表 CSV', '商品銷售 CSV', '客戶帳款 CSV', '訂單 CSV', '品項 CSV', '收款 CSV', '費用 CSV'][i], 'export', id, 'small')).join('')}</div></section></div>
+   )}<p class="muted">收支結餘包含尚未收款的訂單。實收扣支出則以已收款減總支出，包含週期後收款。</p><h3>報表匯出</h3><div class="actions">${['summary', 'products', 'customers', 'orders', 'lines', 'payments', 'expenses'].map((id, i) => btn(['收支表 CSV', '商品銷售 CSV', '客戶帳款 CSV', '訂單 CSV', '品項 CSV', '收款 CSV', '支出 CSV'][i], 'export', id, 'small')).join('')}</div></section></div>
  <section class="panel"><h2>商品銷售分析</h2><p class="muted">以下品項收入不分攤整單折扣及運費。</p>${
    pr.length
      ? table(
-         ['商品', '售出數量', '品項收入', '已知成本', '缺成本數量', '品項毛利'],
-         pr.map((r) =>
-           tr(
-             td(E(r.name)),
-             td(r.qty),
-             td(F(r.revenue)),
-             td(F(r.knownCost)),
-             td(r.unknown),
-             td(F(r.unknown ? null : r.revenue - r.knownCost)),
-           ),
-         ),
+         ['商品', '售出數量', '品項收入'],
+         pr.map((r) => tr(td(E(r.name)), td(r.qty), td(F(r.revenue)))),
        )
      : empty('尚無銷售')
  }</section>
@@ -1153,28 +1141,29 @@ function finance() {
        )
      : empty('尚無帳款')
  }</section>
- <section class="panel"><div class="panel-top"><h2>其他營業費用</h2>${x.closed ? '' : btn('新增費用', 'expense-new', '', 'small')}</div>${
-   x.expenses.length
+ <section class="panel"><div class="panel-top"><h2>支出明細</h2>${x.closed ? '' : btn('新增支出', 'expense-new', '', 'small')}</div>
+ <p class="muted">進貨、耗材、廣告等支出請在此登記。客人自付與免運的訂單運費皆會自動列支，請勿重複登記。取消後仍已支付的運費請另登一筆支出。</p>${
+   er.length
      ? table(
-         ['日期', '類別', '名稱', '金額', '操作'],
-         [...x.expenses]
-           .sort((a, b) => b.date.localeCompare(a.date))
-           .map((e) =>
-             tr(
-               td(E(e.date)),
-               td(E(e.category)),
-               td(E(e.name)),
-               td(F(e.amount)),
-               td(
-                 x.closed
+         ['日期', '類別', '名稱', '金額', '來源／操作'],
+         er.map((e) =>
+           tr(
+             td(E(e.date)),
+             td(E(e.category)),
+             td(E(e.name)),
+             td(F(e.amount)),
+             td(
+               e.source === 'order'
+                 ? btn('查看訂單', 'order-detail', e.id, 'small')
+                 : x.closed
                    ? '—'
                    : btn('編輯', 'expense-edit', e.id, 'small') +
-                       btn('刪除', 'expense-delete', e.id, 'small danger'),
-               ),
+                     btn('刪除', 'expense-delete', e.id, 'small danger'),
              ),
            ),
+         ),
        )
-     : empty('尚無費用', '可登錄廣告、包裝耗材等未列入商品成本的支出。')
+     : empty('尚無支出', '新增實際支付的進貨、運費、包裝耗材等支出。')
  }</section>`
   );
 }
@@ -1255,7 +1244,7 @@ function cycleModal(id) {
       !old
         ? field(
             '商品來源',
-            `<select name="copy">${opt('', '不載入商品')}${opt('template', '年節限定參考商品（成本待填）')}${state.cycles
+            `<select name="copy">${opt('', '不載入商品')}${opt('template', '年節限定參考商品')}${state.cycles
               .filter((x) => !x.demo)
               .map((x) => opt(x.id, '複製 ' + x.name + ' 商品與價格'))
               .join('')}</select>`,
@@ -1283,6 +1272,8 @@ function cycleModal(id) {
                 ...structuredClone(p),
                 id: M.uid(),
                 stock: null,
+                cost: null,
+                pack: 0,
               }));
             }
           }
@@ -1311,7 +1302,7 @@ function productModal(id) {
   let img = p.image;
   let form = modal(
     id ? '編輯商品' : '新增商品',
-    `<div class="form-grid">${field('商品名稱', textInput('name', p.name, 'text', 'required maxlength="100"'), 'full')}${field('SKU / 商品編號', textInput('sku', p.sku, 'text', 'maxlength="50"'))}${field('規格 / 單位', textInput('unit', p.unit, 'text', 'placeholder="300g / 1組"'))}${field('單件商品成本（未填＝未知）', money('cost', p.cost, true))}${field('單件額外包裝成本', money('pack', p.pack))}${x.tiers.map((t, i) => field(E(t), money('price' + i, p.prices[t], true))).join('')}${field('總可供銷售數量（空白不追蹤）', textInput('stock', p.stock ?? '', 'number', 'min="0" step="1" max="1000000"'), 'full')}${field('商品照片', `<div class="actions"><img class="photo-preview" id="photo-preview" ${img ? 'src="' + E(img) + '"' : 'hidden'} alt="商品照片預覽"><input id="photo-file" type="file" accept="image/*">${btn('移除照片', 'photo-clear', '', 'small')}</div>`, 'full')}${field('備註', area('note', p.note), 'full')}</div>`,
+    `<div class="form-grid">${field('商品名稱', textInput('name', p.name, 'text', 'required maxlength="100"'), 'full')}${field('SKU / 商品編號', textInput('sku', p.sku, 'text', 'maxlength="50"'))}${field('規格 / 單位', textInput('unit', p.unit, 'text', 'placeholder="300g / 1組"'))}${x.tiers.map((t, i) => field(E(t), money('price' + i, p.prices[t], true))).join('')}${field('總可供銷售數量（空白不追蹤）', textInput('stock', p.stock ?? '', 'number', 'min="0" step="1" max="1000000"'), 'full')}${field('商品照片', `<div class="actions"><img class="photo-preview" id="photo-preview" ${img ? 'src="' + E(img) + '"' : 'hidden'} alt="商品照片預覽"><input id="photo-file" type="file" accept="image/*">${btn('移除照片', 'photo-clear', '', 'small')}</div>`, 'full')}${field('備註', area('note', p.note), 'full')}</div>`,
     async (fd) => {
       let products = x.products,
         sku = val(fd, 'sku');
@@ -1321,8 +1312,9 @@ function productModal(id) {
         name: req(fd, 'name', '商品名稱'),
         sku,
         unit: val(fd, 'unit'),
-        cost: M.cents(val(fd, 'cost'), true),
-        pack: M.cents(val(fd, 'pack')),
+        // Keep legacy values intact for existing records and backups.
+        cost: p.cost ?? null,
+        pack: p.pack ?? 0,
         prices: Object.fromEntries(x.tiers.map((t, i) => [t, M.cents(val(fd, 'price' + i), true)])),
         stock: M.quantity(val(fd, 'stock'), true),
         image: img,
@@ -1424,6 +1416,11 @@ function customerDetail(id) {
     null,
   );
 }
+function legacyShippingNote(o) {
+  return o.shipping > 0 && o.shippingCost !== o.shipping
+    ? `<p class="muted shipping-legacy">舊單原登記實際運費 ${F(o.shippingCost)}；依本版規則，客人自付運費 ${F(o.shipping)} 同額列支。舊值保留供核對。</p>`
+    : '';
+}
 function orderModal(id, customerId = '') {
   let x = writable(),
     old = find(x.orders, id);
@@ -1448,7 +1445,7 @@ function orderModal(id, customerId = '') {
       };
   let form = modal(
     id ? '編輯訂單' : '新增銷售訂單',
-    `<div class="form-grid">${field('訂單日期', textInput('date', draft.date, 'date', `min="${x.start}" max="${x.end}" required`))}${field('客戶', `<select name="customerId" required>${opt('', '請選擇客戶', !draft.customerId)}${x.customers.map((u) => opt(u.id, u.name + ' · ' + (u.phone || u.id.slice(0, 8)), u.id === draft.customerId)).join('')}${opt('__new', '＋ 快速新增客戶')}</select>`)}<div class="full" id="new-client" hidden>${field('新客戶名稱', textInput('customerName', '', 'text', 'maxlength="100"'))}${field('電話／LINE', textInput('phone', '', 'text', 'maxlength="100"'))}</div>${field('價格類別', select('tier', x.tiers, draft.tier))}${field('出貨狀態', select('fulfillment', ['未出貨', '已出貨', '已交付'], draft.fulfillment))}<div class="full"><div class="panel-top"><h3>銷售品項</h3><button type="button" id="add-line" class="small">＋ 加入商品</button></div><div id="lines"></div><div class="muted">成交單價與成本會保留快照，可手動覆寫。空白成本代表未知。</div></div>${field('整單折扣', money('discount', draft.discount))}${field('收取運費', money('shipping', draft.shipping))}${field('實際出貨成本', money('shippingCost', draft.shippingCost))}${!old ? `<div class="full payment-box"><h3>初次收款（選填）</h3><div class="form-grid">${field('本次已收金額', money('initialPaid', 0))}${field('付款方式', select('initialMethod', ['現金', '轉帳', 'LINE Pay', '信用卡', '其他'], '轉帳'))}</div><p class="muted">填 0 表示稍後收款；此筆收款日期為今天。</p></div>` : ''}${field('備註', area('note', draft.note), 'full')}<div class="full totals" id="order-total"></div></div>`,
+    `<div class="form-grid">${field('訂單日期', textInput('date', draft.date, 'date', `min="${x.start}" max="${x.end}" required`))}${field('客戶', `<select name="customerId" required>${opt('', '請選擇客戶', !draft.customerId)}${x.customers.map((u) => opt(u.id, u.name + ' · ' + (u.phone || u.id.slice(0, 8)), u.id === draft.customerId)).join('')}${opt('__new', '＋ 快速新增客戶')}</select>`)}<div class="full" id="new-client" hidden>${field('新客戶名稱', textInput('customerName', '', 'text', 'maxlength="100"'))}${field('電話／LINE', textInput('phone', '', 'text', 'maxlength="100"'))}</div>${field('價格類別', select('tier', x.tiers, draft.tier))}${field('出貨狀態', select('fulfillment', ['未出貨', '已出貨', '已交付'], draft.fulfillment))}<div class="full"><div class="panel-top"><h3>銷售品項</h3><button type="button" id="add-line" class="small">＋ 加入商品</button></div><div id="lines"></div><div class="muted">成交單價會保留快照，可手動調整。</div></div>${field('整單折扣', money('discount', draft.discount))}<div class="full shipping-box"><h3>訂單運費</h3><div class="form-grid">${field('運費方式', `<select name="shippingMode">${opt('none', '無運費／自取', M.shippingMode(draft) === 'none')}${opt('buyer', '客人自付運費', M.shippingMode(draft) === 'buyer')}${opt('free', '免運（賣方負擔）', M.shippingMode(draft) === 'free')}</select>`)}<label id="shipping-amount-box"><span id="shipping-amount-label">運費金額</span>${money('shippingAmount', M.shippingExpense(draft))}</label></div><p id="shipping-help" class="muted"></p><div id="shipping-preview" class="shipping-preview" aria-live="polite"></div>${legacyShippingNote(draft)}</div>${!old ? `<div class="full payment-box"><h3>初次收款（選填）</h3><div class="form-grid">${field('本次已收金額', money('initialPaid', 0))}${field('付款方式', select('initialMethod', ['現金', '轉帳', 'LINE Pay', '信用卡', '其他'], '轉帳'))}</div><p class="muted">填 0 表示稍後收款；此筆收款日期為今天。</p></div>` : ''}${field('備註', area('note', draft.note), 'full')}<div class="full totals" id="order-total"></div></div>`,
     async (fd, form) => {
       let lines = readLines(true);
       let cid = val(fd, 'customerId'),
@@ -1473,8 +1470,7 @@ function orderModal(id, customerId = '') {
         tier: val(fd, 'tier'),
         lines,
         discount: M.cents(val(fd, 'discount')),
-        shipping: M.cents(val(fd, 'shipping')),
-        shippingCost: M.cents(val(fd, 'shippingCost')),
+        ...readShipping(true),
         fulfillment: val(fd, 'fulfillment'),
         note: val(fd, 'note'),
       };
@@ -1522,21 +1518,46 @@ function orderModal(id, customerId = '') {
     },
   );
   const tier = form.elements.tier;
+  function readShipping(strict = false) {
+    const mode = form.elements.shippingMode.value;
+    const amount = mode === 'none' ? 0 : M.cents(form.elements.shippingAmount.value);
+    if (strict && mode !== 'none' && amount === 0) throw Error('請填寫大於 0 的運費；無運費請選無運費／自取');
+    return M.shippingFields(mode, amount, old);
+  }
+  function updateShipping() {
+    const mode = form.elements.shippingMode.value;
+    const amount = form.elements.shippingAmount;
+    $('#shipping-amount-box').hidden = mode === 'none';
+    amount.disabled = mode === 'none';
+    $('#shipping-amount-label').textContent = mode === 'buyer' ? '收取運費' : '實際運費支出';
+    $('#shipping-help').textContent = ({
+      buyer: '客人支付的運費加入訂單應收，同額自動列入支出，不必再登記。',
+      free: '不向客人收費，填寫賣方實際支付的運費，只列入支出。',
+      none: '不收取運費，也不列入運費支出。',
+    })[mode];
+    try {
+      const fees = readShipping();
+      $('#shipping-preview').textContent = '運費收入 ' + F(fees.shipping) + '　／　運費支出 ' + F(M.shippingExpense(fees));
+    } catch {
+      $('#shipping-preview').textContent = '請填寫正確運費金額';
+    }
+  }
   function addLine(l = null) {
     let p = l ? find(x.products, l.productId) : x.products[0];
     if (!p) throw Error('商品已不存在');
     let div = document.createElement('div');
     div.className = 'order-line';
-    div.innerHTML = `<div class="line-head"><select class="line-product" aria-label="商品">${x.products.map((q) => opt(q.id, q.name + ' ' + q.unit, q.id === (l?.productId || p.id))).join('')}</select><button type="button" class="small danger remove-line">移除</button></div><div class="line-grid">${field('數量', textInput('qty', l?.qty ?? 1, 'number', 'required min="1" step="1" max="1000000"'))}${field('銷售單價', money('price', l ? l.price : (p.prices[tier.value] ?? null)))}${field('成交成本', money('cost', l ? l.cost : M.cost(p), true))}</div>`;
+    div.innerHTML = `<div class="line-head"><select class="line-product" aria-label="商品">${x.products.map((q) => opt(q.id, q.name + ' ' + q.unit, q.id === (l?.productId || p.id))).join('')}</select><button type="button" class="small danger remove-line">移除</button></div><div class="line-grid">${field('數量', textInput('qty', l?.qty ?? 1, 'number', 'required min="1" step="1" max="1000000"'))}${field('銷售單價', money('price', l ? l.price : (p.prices[tier.value] ?? null)))}</div>`;
     $('#lines').append(div);
     // Explicitly preserve the selected product in new and historical lines.
     div.querySelector('.line-product').value = l?.productId || p.id;
+    div.legacyCost = l?.cost ?? null;
     div.dataset.snapshotName = l?.name || p.name;
     div.dataset.snapshotUnit = l?.unit || p.unit;
     div.querySelector('.line-product').onchange = () => {
       let product = find(x.products, div.querySelector('.line-product').value);
       div.querySelector('[name=price]').value = D(product.prices[tier.value] ?? null);
-      div.querySelector('[name=cost]').value = D(M.cost(product));
+      div.legacyCost = null;
       div.dataset.snapshotName = product.name;
       div.dataset.snapshotUnit = product.unit;
       recalc();
@@ -1552,8 +1573,7 @@ function orderModal(id, customerId = '') {
     let l = [...form.querySelectorAll('.order-line')].map((div) => {
       let p = find(x.products, div.querySelector('.line-product').value),
         q = M.quantity(div.querySelector('[name=qty]').value),
-        price = M.cents(div.querySelector('[name=price]').value),
-        cost = M.cents(div.querySelector('[name=cost]').value, true);
+        price = M.cents(div.querySelector('[name=price]').value);
       if (!q) throw Error('數量須大於零');
       return {
         productId: p.id,
@@ -1561,20 +1581,20 @@ function orderModal(id, customerId = '') {
         unit: div.dataset.snapshotUnit,
         qty: q,
         price,
-        cost,
+        cost: div.legacyCost,
       };
     });
     if (strict && !l.length) throw Error('至少新增一個商品');
     return l;
   }
   function recalc() {
+    updateShipping();
     try {
       let o = {
         ...draft,
         lines: readLines(false),
         discount: M.cents(form.elements.discount.value),
-        shipping: M.cents(form.elements.shipping.value),
-        shippingCost: M.cents(form.elements.shippingCost.value),
+        ...readShipping(),
       };
       let t = M.total(o),
         paid = M.received(o) + (old ? 0 : M.cents(form.elements.initialPaid.value));
@@ -1609,7 +1629,11 @@ function orderModal(id, customerId = '') {
     draft.tier = tier.value;
   };
   $('#add-line').onclick = () => addLine();
-  for (const k of ['discount', 'shipping', 'shippingCost', 'initialPaid'])
+  form.elements.shippingMode.onchange = () => {
+    if (form.elements.shippingMode.value === 'none') form.elements.shippingAmount.value = '0';
+    recalc();
+  };
+  for (const k of ['discount', 'shippingAmount', 'initialPaid'])
     if (form.elements[k]) form.elements[k].oninput = recalc;
   if (draft.lines.length) draft.lines.forEach(addLine);
   else addLine();
@@ -1622,11 +1646,9 @@ function orderDetail(id) {
   modal(
     '訂單詳細 · #' + E(o.id.slice(0, 8).toUpperCase()),
     `<div class="rowline"><div><strong>${E(o.customerName)}</strong><div class="muted">${E(o.date)} · ${E(o.tier)} · ${E(o.fulfillment)}</div></div>${stat(o)}</div>${table(
-      ['商品', '數量', '成交單價', '成本', '小計'],
-      o.lines.map((l) =>
-        tr(td(E(l.name)), td(l.qty), td(F(l.price)), td(F(l.cost)), td(F(M.lineRevenue(l)))),
-      ),
-    )}<div class="rowline"><span>折扣 / 收取運費 / 出貨成本</span><strong>${F(o.discount)} / ${F(o.shipping)} / ${F(o.shippingCost)}</strong></div><div class="totals"><span>應收 ${F(M.total(o))}</span><span>已收 ${F(M.received(o))}</span><span>未收 ${F(M.balance(o))}</span></div><p class="muted">備註：${E(o.note || '—')}</p><h3>收款記錄</h3>${
+      ['商品', '數量', '成交單價', '小計'],
+      o.lines.map((l) => tr(td(E(l.name)), td(l.qty), td(F(l.price)), td(F(M.lineRevenue(l))))),
+    )}<div class="rowline"><span>折扣</span><strong>${F(o.discount)}</strong></div><div class="rowline"><span>運費方式</span><strong>${E(M.shippingLabel(o))}</strong></div><div class="rowline"><span>收取運費／運費支出</span><strong>${F(o.shipping)}／${F(M.shippingExpense(o))}</strong></div>${legacyShippingNote(o)}<div class="totals"><span>應收 ${F(M.total(o))}</span><span>已收 ${F(M.received(o))}</span><span>未收 ${F(M.balance(o))}</span></div><p class="muted">備註：${E(o.note || '—')}</p><h3>收款記錄</h3>${
       o.payments.length
         ? table(
             ['日期', '方式', '金額', '備註', '操作'],
@@ -1682,8 +1704,8 @@ function expenseModal(id) {
       note: '',
     };
   modal(
-    id ? '編輯費用' : '新增營業費用',
-    `<div class="form-grid">${field('日期', textInput('date', e.date, 'date', `min="${x.start}" max="${x.end}" required`))}${field('類別', select('category', ['運營', '行銷', '包裝耗材', '交通', '其他'], e.category))}${field('費用名稱', textInput('name', e.name, 'text', 'required maxlength="100"'), 'full')}${field('金額', money('amount', e.amount), 'full')}${field('備註', area('note', e.note), 'full')}</div><p class="muted">請勿重複登錄已算入商品成本或訂單出貨成本之支出。</p>`,
+    id ? '編輯支出' : '新增支出',
+    `<div class="form-grid">${field('日期', textInput('date', e.date, 'date', `min="${x.start}" max="${x.end}" required`))}${field('類別', select('category', [...new Set(['商品進貨', '出貨運費', '包裝耗材', '運營', '行銷', '交通', '其他', e.category])], e.category))}${field('支出名稱', textInput('name', e.name, 'text', 'required maxlength="100"'), 'full')}${field('金額', money('amount', e.amount), 'full')}${field('備註', area('note', e.note), 'full')}</div><p class="muted">請登記實際支出的金額。已在有效訂單填寫的實際運費會自動計入，請勿重複登記。</p>`,
     async (fd) => {
       let obj = {
         id: e.id,
@@ -1693,7 +1715,7 @@ function expenseModal(id) {
         amount: M.cents(val(fd, 'amount')),
         note: val(fd, 'note'),
       };
-      if (!obj.amount) throw Error('費用須大於零');
+      if (!obj.amount) throw Error('支出須大於零');
       await commit((s, w) => {
         let i = w.expenses.findIndex((r) => r.id === e.id);
         if (i < 0) w.expenses.push(obj);
@@ -1711,25 +1733,11 @@ function exportCSV(kind) {
     d = (n) => (n == null ? '' : n / 100);
   const rr = {
     catalog: [
-      [
-        'SKU',
-        '商品',
-        '規格',
-        '單件商品成本',
-        '包裝成本',
-        '單件總成本',
-        ...x.tiers,
-        '總可供數量',
-        '剩餘庫存',
-        '備註',
-      ],
+      ['SKU', '商品', '規格', ...x.tiers, '總可供數量', '剩餘庫存', '備註'],
       ...x.products.map((p) => [
         p.sku,
         p.name,
         p.unit,
-        d(p.cost),
-        d(p.pack),
-        d(M.cost(p)),
         ...x.tiers.map((t) => d(p.prices[t])),
         p.stock,
         M.stock(x, p),
@@ -1740,36 +1748,22 @@ function exportCSV(kind) {
       ['週期', x.name],
       ['日期', x.start, x.end],
       ['指標', 'TWD'],
-      ['銷售營收', d(s.revenue)],
-      ['已知商品成本', d(s.knownCost)],
-      ['成本未設定件數', s.unknown],
-      ['實際出貨成本', d(s.shippingCost)],
-      ['毛利', d(s.gross)],
-      ['其他費用', d(s.expenses)],
-      ['營業淨利', d(s.net)],
+      ['商品銷售額', d(a.reduce((n, o) => n + M.linesSum(o), 0))],
+      ['折扣', d(-a.reduce((n, o) => n + o.discount, 0))],
+      ['向客戶收取運費', d(s.shippingCollected)],
+      ['銷售收入', d(s.revenue)],
+      ['登記支出', d(s.expenses)],
+      ['客人自付運費支出', d(s.shippingCollected)],
+      ['免運支出', d(s.freeShippingExpense)],
+      ['總支出', d(s.totalExpense)],
+      ['收支結餘', d(s.net)],
+      ['實收扣支出', d(s.cashBalance)],
       ['已收款', d(s.receipts)],
       ['應收帳款', d(s.receivable)],
       ['有效訂單數', s.orders],
       ['售出數量', s.units],
     ],
-    products: [
-      [
-        '商品',
-        '件數',
-        '品項銷售額',
-        '已知成本',
-        '成本未設定件數',
-        '品項毛利（未扣整單折扣／運費）',
-      ],
-      ...p.map((r) => [
-        r.name,
-        r.qty,
-        d(r.revenue),
-        d(r.knownCost),
-        r.unknown,
-        d(r.unknown ? null : r.revenue - r.knownCost),
-      ]),
-    ],
+    products: [['商品', '件數', '品項銷售額'], ...p.map((r) => [r.name, r.qty, d(r.revenue)])],
     customers: [
       ['客戶', '訂單數', '營收', '已收款', '應收帳款'],
       ...u.map((r) => [r.name, r.orders, d(r.total), d(r.paid), d(r.unpaid)]),
@@ -1783,8 +1777,9 @@ function exportCSV(kind) {
         '品項',
         '商品銷售額',
         '折扣',
+        '運費方式',
         '收取運費',
-        '出貨成本',
+        '運費支出',
         '訂單金額',
         '已收',
         '未收',
@@ -1801,8 +1796,9 @@ function exportCSV(kind) {
         o.lines.map((l) => l.name + ' x ' + l.qty).join(' / '),
         d(M.linesSum(o)),
         d(o.discount),
+        M.shippingLabel(o),
         d(o.shipping),
-        d(o.shippingCost),
+        d(M.shippingExpense(o)),
         d(M.total(o)),
         d(M.received(o)),
         d(M.balance(o)),
@@ -1813,7 +1809,7 @@ function exportCSV(kind) {
       ]),
     ],
     lines: [
-      ['訂單ID', '日期', '客戶', '商品', '規格', '數量', '成交單價', '成交成本', '金額'],
+      ['訂單ID', '日期', '客戶', '商品', '規格', '數量', '成交單價', '金額'],
       ...a.flatMap((o) =>
         o.lines.map((l) => [
           o.id,
@@ -1823,7 +1819,6 @@ function exportCSV(kind) {
           l.unit,
           l.qty,
           d(l.price),
-          d(l.cost),
           d(M.lineRevenue(l)),
         ]),
       ),
@@ -1835,8 +1830,16 @@ function exportCSV(kind) {
       ),
     ],
     expenses: [
-      ['日期', '類別', '費用名稱', '金額', '備註'],
-      ...x.expenses.map((e) => [e.date, e.category, e.name, d(e.amount), e.note]),
+      ['日期', '類別', '支出名稱', '金額', '來源', '訂單ID', '備註'],
+      ...M.expenseReport(x).map((e) => [
+        e.date,
+        e.category,
+        e.name,
+        d(e.amount),
+        e.source === 'order' ? '訂單運費' : '手動登記',
+        e.source === 'order' ? e.id : '',
+        e.note,
+      ]),
     ],
   };
   if (kind === 'filtered-orders') {
@@ -2053,7 +2056,7 @@ async function runAction(a, id) {
       break;
     case 'template':
       writable();
-      if (confirm('新增七項參考商品；同名或相同 SKU 略過。商品成本留空，請自行確認。'))
+      if (confirm('新增七項參考商品；同名或相同 SKU 略過。請核對各類別售價。'))
         await commit((s, w) => {
           w.products.push(
             ...M.template(w).filter(
@@ -2136,7 +2139,7 @@ async function runAction(a, id) {
       break;
     case 'expense-delete':
       writable();
-      if (confirm('刪除此費用？'))
+      if (confirm('刪除此支出？'))
         await commit((s, w) => (w.expenses = w.expenses.filter((e) => e.id !== id)));
       break;
     case 'print':

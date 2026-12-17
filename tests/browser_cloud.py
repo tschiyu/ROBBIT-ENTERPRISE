@@ -173,6 +173,9 @@ def endpoint(db, calls, auth):
                     '"cost"',
                     '"tier"',
                     "shippingCost",
+                    '"expenses"',
+                    '"totalExpense"',
+                    '"cashBalance"',
                     '"phone"',
                     '"note"',
                     '"productId"',
@@ -289,12 +292,21 @@ def exercise(db, browser, url, out):
     expect(admin.locator(".onboarding")).to_be_visible()
     nav("備份")
     doc = sample()
+    # The real prior schema includes historical unit and line costs. New UI
+    # must ignore these values without corrupting the original stored data.
+    sample_cycle = doc["cycles"][0]
+    sample_cycle["products"][0]["cost"] = 10500
+    sample_cycle["products"][0]["pack"] = 500
+    sample_cycle["orders"][0]["lines"][0]["cost"] = 11000
     admin.locator("#restore-input").set_input_files(
         {"name": "demo.json", "mimeType": "application/json", "buffer": json.dumps(doc).encode()}
     )
     expect(admin.locator("#cycle-picker option")).to_have_text("冬季禮盒預購")
     expect(admin.locator("#content")).to_contain_text("還原前自動快照")
+    assert call(db,"rb_open")["state"]==doc
     nav("總覽")
+    expect(admin.locator("#content")).not_to_contain_text("待補成本")
+    expect(admin.locator("#content")).to_contain_text("收支結餘")
     shot("dashboard", admin)
     expect(admin.locator(".top .help")).to_have_attribute("href", "./UserManual.pdf")
     assert admin.request.get(url + "UserManual.pdf").body().startswith(b"%PDF-")
@@ -311,11 +323,14 @@ def exercise(db, browser, url, out):
     shot("cycle", admin, "dialog")
     close(admin)
     nav("商品")
+    expect(admin.locator("#content")).not_to_contain_text("成本")
+    expect(admin.locator("#content")).not_to_contain_text("價差")
     shot("products", admin)
     admin.locator(".product").filter(has_text="古早味花生糖").locator(
         "[data-act=product-edit]"
     ).click()
     width(admin, 1370, 1320)
+    assert not admin.locator("[name=cost],[name=pack]").count()
     shot("product", admin, "dialog")
     close(admin)
     width(admin, 1370, 910)
@@ -330,7 +345,15 @@ def exercise(db, browser, url, out):
     admin.locator("input[name=qty]").fill("2")
     admin.locator("input[name=initialPaid]").fill("150")
     width(admin, 1370, 1460)
+    assert not admin.locator("[name=cost]").count()
     shot("create-order", admin, "dialog")
+    admin.locator("select[name=shippingMode]").select_option("buyer")
+    admin.locator("input[name=shippingAmount]").fill("60")
+    expect(admin.locator("#order-total")).to_contain_text("$460")
+    shot("shipping-buyer",admin,".shipping-box")
+    admin.locator("select[name=shippingMode]").select_option("free")
+    expect(admin.locator("#order-total")).to_contain_text("$400")
+    shot("shipping-free",admin,".shipping-box")
     close(admin)
     width(admin, 1370, 910)
     row = (
@@ -340,6 +363,7 @@ def exercise(db, browser, url, out):
     shot("detail", admin, "dialog")
     button(admin, "編輯訂單").click()
     width(admin, 1370, 1400)
+    assert not admin.locator("[name=cost]").count()
     shot("order", admin, "dialog")
     close(admin)
     width(admin, 1370, 910)
@@ -351,6 +375,24 @@ def exercise(db, browser, url, out):
     close(admin)
     nav("財務")
     shot("finance", admin)
+    live=call(db,"rb_open")["state"]["cycles"][0]
+    revenue=sum(sum(l["price"]*l["qty"] for l in o["lines"])-o["discount"]+o["shipping"] for o in live["orders"] if not o["canceled"])
+    expense=sum(e["amount"] for e in live["expenses"])+sum((o["shipping"] or o["shippingCost"]) for o in live["orders"] if not o["canceled"])
+    expected=admin.evaluate("(n)=>new Intl.NumberFormat('zh-TW',{style:'currency',currency:'TWD',maximumFractionDigits:2,minimumFractionDigits:0}).format(n/100)",revenue-expense)
+    expect(admin.locator(".metric").filter(has_text="收支結餘")).to_contain_text(expected)
+    expect(admin.locator("#content")).not_to_contain_text("毛利")
+    expect(admin.locator("#content")).not_to_contain_text("成本")
+    assert live["products"][0]["cost"]==10500 and live["orders"][0]["lines"][0]["cost"]==11000
+    button(admin,"＋ 新增支出").click()
+    admin.locator("select[name=category]").select_option("商品進貨")
+    admin.locator("[name=name]").fill("本批進貨")
+    admin.locator("[name=amount]").fill("1800")
+    shot("expense",admin,"dialog")
+    close(admin)
+    width(admin,390,844)
+    shot("finance-mobile",admin)
+    shot("finance-mobile-metrics",admin,".balance-metrics")
+    width(admin,1370,910)
     nav("客戶")
     shot("customers", admin)
     client = admin.locator(".customer-table tr").filter(has_text="森野商行")
