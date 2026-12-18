@@ -1,4 +1,4 @@
-export const VERSION = '2.4.1',
+export const VERSION = '2.5.0',
   SCHEMA = 1;
 export const uid = () => crypto.randomUUID();
 export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
@@ -93,14 +93,31 @@ export const balance = (o) => total(o) - received(o);
 export const status = (o) =>
   o.canceled ? '已取消' : balance(o) === 0 ? '已收清' : received(o) > 0 ? '部分收款' : '未收款';
 export const activeOrders = (c) => c.orders.filter((o) => !o.canceled);
-export const stock = (c, p) =>
-  p.stock == null
-    ? null
-    : p.stock -
-      activeOrders(c)
-        .flatMap((o) => o.lines)
-        .filter((l) => l.productId === p.id)
-        .reduce((a, l) => a + l.qty, 0);
+// Inventory is scoped to a product in its current cycle. Legacy stock was
+// total supplied, not remaining. Read it as a virtual opening receipt.
+export function inventory(c, p) {
+  if (p.inventory !== undefined) return structuredClone(p.inventory);
+  return {
+    enabled: p.stock != null,
+    receipts: p.stock > 0 ? [{id:p.id, date:c.start, qty:p.stock,
+      note:'舊版期初庫存（日期為週期起日，實際進貨日未知）'}] : [],
+  };
+}
+export const tracksStock = (p) => p.inventory === undefined ? p.stock != null : p.inventory.enabled;
+export const inventorySum = (r) => r.reduce((sum, entry) => sum + entry.qty, 0);
+export const totalStock = (c, p) => tracksStock(p) ? (p.inventory ? inventorySum(p.inventory.receipts) : p.stock) : null;
+export const orderedQty = (c, p) => activeOrders(c).flatMap((o) => o.lines)
+  .filter((l) => l.productId === p.id).reduce((a, l) => a + l.qty, 0);
+export const stock = (c, p) => tracksStock(p) ? totalStock(c,p) - orderedQty(c,p) : null;
+// Keep schema-1 aggregate projection. Disabling tracking retains receipts.
+export function inventoryFields(enabled, receipts) {
+  const result = {enabled, receipts:structuredClone(receipts)};
+  check(validInventory(result), '庫存紀錄／總庫存（上限 1,000,000 件）');
+  return {inventory:result, stock:enabled ? inventorySum(receipts) : null};
+}
+export function copyInventory(p) {
+  return inventoryFields(tracksStock(p), []);
+}
 // Both explicit cycle expenses and shipping expenditure on valid orders are
 // included exactly once. Legacy unit/line costs never contribute to expenditure.
 export function expenseReport(c) {
@@ -212,6 +229,10 @@ const records = (x) =>
   x.length <= 100000 &&
   x.every((v) => v && nonempty(v.id)) &&
   new Set(x.map((v) => v.id)).size === x.length;
+const validInventory = (v) => !!v && typeof v === 'object' && !Array.isArray(v) &&
+  typeof v.enabled === 'boolean' && records(v.receipts) && v.receipts.length <= 10000 &&
+  v.receipts.every(r => date(r.date) && qty(r.qty) && r.qty > 0 && str(r.note)) &&
+  inventorySum(v.receipts) <= 1000000;
 // Optional schema-1 product composition. Old photos use the original proportions.
 export const defaultPhotoFrame = () => ({mode: 'auto', zoom: 100, x: 50, y: 50});
 export const validPhotoFrame = (f) =>
@@ -271,6 +292,8 @@ export function validate(s) {
           image(p.image) &&
           (p.photoFrame === undefined || (!!p.image && validPhotoFrame(p.photoFrame))) &&
           (p.stock === null || qty(p.stock)) &&
+          (p.inventory === undefined || (validInventory(p.inventory) &&
+            p.stock === (p.inventory.enabled ? inventorySum(p.inventory.receipts) : null))) &&
           str(p.note),
         '產品',
       );
@@ -385,7 +408,6 @@ export function tasks(c) {
   return {
     collect: orders.filter((o) => balance(o) > 0).length,
     ship: orders.filter((o) => o.fulfillment === '未出貨').length,
-    low: c.products.filter((p) => stock(c, p) !== null && stock(c, p) <= 5).length,
   };
 }
 export function demoCycle() {

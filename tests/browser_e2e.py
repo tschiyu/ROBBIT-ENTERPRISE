@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     candy.get_by_role("button", name="編輯").click()
     assert not page.locator("input[name=cost],input[name=pack]").count()
     page.locator("input[name=price1]").fill("150")
-    page.locator("input[name=stock]").fill("30")
+    page.locator("select[name=inventoryEnabled]").select_option("yes")
     # Exercise both portrait and landscape uploads; generated pixels are test fixtures only.
     def upload_fixture(w,h):
         url=page.evaluate("""([w,h])=>{const c=document.createElement('canvas');c.width=w;c.height=h;
@@ -68,6 +68,37 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     modal_save()
     expect(candy.locator(".photo")).to_have_class("photo has-image photo-auto")
     assert abs(ratio(candy.locator(".photo"))-600/1600)<.02
+    expect(candy.locator(".photo-badge")).to_have_text("在庫：0")
+    expect(page.locator(".product").filter(has_text="五香花生").locator(".photo-badge")).to_have_text("在庫：不限")
+    candy.get_by_role("button",name="維護庫存",exact=True).click()
+    page.locator("#receipt-add").click()
+    page.locator("[name=receiptQty]").first.fill("500")
+    page.locator("[name=receiptDate]").first.fill((date.today()-timedelta(days=2)).isoformat())
+    page.locator("#receipt-add").click()
+    page.locator("[name=receiptQty]").first.fill("200")
+    expect(page.locator("#inv-total")).to_have_text("700")
+    expect(page.locator("#inv-available")).to_have_text("700")
+    # Editing, deleting a temporary receipt and saving are exercised via actual controls.
+    page.locator("#receipt-add").click()
+    page.locator("[name=receiptQty]").first.fill("5")
+    expect(page.locator("#inv-total")).to_have_text("705")
+    page.locator(".receipt-remove").first.click()
+    expect(page.locator("#inv-total")).to_have_text("700")
+    modal_save()
+    expect(candy.locator(".photo-badge")).to_have_text("在庫：700")
+    candy.get_by_role("button",name="編輯").click()
+    page.locator("[name=inventoryEnabled]").select_option("no")
+    modal_save()
+    expect(candy.locator(".photo-badge")).to_have_text("在庫：不限")
+    candy.get_by_role("button",name="編輯").click()
+    page.locator("[name=inventoryEnabled]").select_option("yes")
+    modal_save()
+    expect(candy.locator(".photo-badge")).to_have_text("在庫：700")
+    page.locator("#product-filter").select_option("tracked")
+    expect(page.locator("#result-count")).to_have_text("1 筆結果")
+    page.locator("#product-filter").select_option("unlimited")
+    expect(page.locator("#result-count")).to_have_text("6 筆結果")
+    page.locator("#product-filter").select_option("all")
     candy.get_by_role("button", name="編輯").click()
     upload_fixture(1800,800)
     assert page.locator("#photo-preview").evaluate("(e)=>e.naturalWidth")==1200
@@ -151,6 +182,20 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert dl.value.suggested_filename.endswith(".csv")
     filtered=list(csv.DictReader(io.StringIO(dl.value.path().read_text(encoding="utf-8-sig"))))
     assert len(filtered)==1 and (filtered[0]["運費方式"], filtered[0]["收取運費"], filtered[0]["運費支出"])==("客人自付運費","60","60")
+    nav("總覽")
+    expect(page.locator(".inventory-item")).to_have_count(1)
+    expect(page.locator(".inventory-count strong")).to_have_text("697")
+    nav("商品")
+    expect(candy.locator(".photo-badge")).to_have_text("在庫：697")
+    with page.expect_download() as dl:
+        page.get_by_role("button",name="匯出進貨紀錄").click()
+    entries=list(csv.DictReader(io.StringIO(dl.value.path().read_text(encoding="utf-8-sig"))))
+    assert sorted(int(r["進貨數量"]) for r in entries)==[200,500]
+    with page.expect_download() as dl:
+        page.get_by_role("button",name="匯出商品資料").click()
+    catalog=list(csv.DictReader(io.StringIO(dl.value.path().read_text(encoding="utf-8-sig"))))
+    assert next(r for r in catalog if r["商品"]=="古早味花生糖")["在庫數量"]=="697"
+    assert any(r["在庫數量"]=="不限" for r in catalog)
     nav("財務")
     page.get_by_role("button", name="＋ 新增支出").click()
     page.locator("select[name=category]").select_option("商品進貨")
@@ -202,7 +247,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert all("成本" not in v and "價差" not in v for v in rows[0]),rows[0]
     nav("總覽")
     metric_value("收支結餘", "$420")
-    expect(page.locator(".task-grid button")).to_have_count(3)
+    expect(page.locator(".task-grid button")).to_have_count(2)
     expect(page.locator("#content")).not_to_contain_text("待補成本")
     nav("備份")
     backup = Path(tmp) / "backup.json"
@@ -214,6 +259,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     photo=next(p for p in raw_backup["cycles"][0]["products"] if p["name"]=="古早味花生糖")
     assert photo["photoFrame"]=={"mode":"cover","zoom":300,"x":0,"y":100}
     assert photo["image"].startswith("data:image/jpeg;base64,")
+    assert photo["stock"]==700 and sorted(r["qty"] for r in photo["inventory"]["receipts"])==[200,500]
     assert raw_backup["cycles"][0]["orders"][0]["lines"][0]["cost"] is None
     assert raw_backup["cycles"][0]["expenses"][0]["amount"]==2000
     assert raw_backup["cycles"][0]["orders"][0]["shipping"]==raw_backup["cycles"][0]["orders"][0]["shippingCost"]==6000

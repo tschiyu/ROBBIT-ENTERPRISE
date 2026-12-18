@@ -259,3 +259,36 @@ test('optional photo composition round trips and rejects unsafe or out-of-range 
   delete p.photoFrame;
   assert.equal(M.validate(s),s);
 });
+
+test('inventory receipts, legacy opening, cancellation, unlimited and cycle copy', () => {
+  const {cycle,p,o,s}=fixture();
+  const old=structuredClone(p);
+  const opening=M.inventory(cycle,p);
+  assert.equal(opening.receipts[0].qty,10);
+  assert.equal(opening.receipts[0].date,cycle.start);
+  assert.deepEqual(p,old);
+  const receipts=[{id:M.uid(),date:'2026-12-16',qty:500,note:'第一批'},{id:M.uid(),date:'2026-12-18',qty:200,note:'第二批'}];
+  Object.assign(p,M.inventoryFields(true,receipts));
+  assert.equal(M.validate(s),s);
+  assert.equal(M.totalStock(cycle,p),700);
+  assert.equal(M.stock(cycle,p),697);
+  o.fulfillment='已交付';
+  assert.equal(M.stock(cycle,p),697);
+  o.lines[0].qty=800;
+  assert.equal(M.stock(cycle,p),-100);
+  o.canceled=true;
+  assert.equal(M.stock(cycle,p),700);
+  o.canceled=false;
+  Object.assign(p,M.inventoryFields(false,receipts));
+  assert.equal(M.stock(cycle,p),null);
+  assert.equal(M.inventory(cycle,p).receipts.length,2);
+  Object.assign(p,M.inventoryFields(true,M.inventory(cycle,p).receipts));
+  assert.equal(M.stock(cycle,p),-100);
+  assert.deepEqual(M.copyInventory(p),{inventory:{enabled:true,receipts:[]},stock:0});
+  assert.throws(()=>M.inventoryFields(true,[{...receipts[0],qty:0}]));
+  assert.throws(()=>M.inventoryFields(true,[receipts[0],receipts[0]]));
+  assert.throws(()=>M.inventoryFields(true,[{...receipts[0],date:'2026-02-30'}]));
+  assert.throws(()=>M.inventoryFields(true,[{...receipts[0],qty:1000000},receipts[1]]));
+  p.stock=701;
+  assert.throws(()=>M.validate(s));
+});

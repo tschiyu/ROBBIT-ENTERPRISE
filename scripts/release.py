@@ -67,6 +67,7 @@ TOOLS = [
 MIGRATIONS = [
     "supabase/migrations/20261217000100_ledger.sql",
     "supabase/migrations/20261217000200_team.sql",
+    "supabase/migrations/20261218000100_presence.sql",
 ]
 FILES = sorted(SITE + DOCS + TOOLS + MIGRATIONS)
 LOCK = "release.json"

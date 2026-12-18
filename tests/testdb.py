@@ -13,7 +13,7 @@ OTHER = "00000000-0000-4000-8000-000000000002"
 
 
 @contextmanager
-def database():
+def database(migrations=ROOT / "supabase/migrations"):
     if os.environ.get("PGHOST") != "127.0.0.1":
         raise RuntimeError("Use a disposable PostgreSQL instance on 127.0.0.1 only.")
     name = "robbit_ci_" + uuid.uuid4().hex
@@ -54,9 +54,9 @@ def database():
         insert into public.robbit_backups(user_id,label,data)
           values('{ADMIN}','既有快照','{{"schema":1,"active":null,"cycles":[]}}'),
                 ('{OTHER}','其他帳號','{{"schema":1,"active":null,"cycles":[]}}');""")
-        query(transaction(ADMIN))
-        assert "Already applied" in query(transaction(ADMIN))
-        query(transaction(OTHER), "Administrator mismatch")
+        query(transaction(ADMIN,migrations))
+        assert "Already applied" in query(transaction(ADMIN,migrations))
+        query(transaction(OTHER,migrations), "Administrator mismatch")
         yield query
     finally:
         subprocess.run(["dropdb", name], check=True)
@@ -65,6 +65,7 @@ def database():
 RPC = {
     "rb_access": [],
     "rb_team": [],
+    "rb_presence": ["p_session", "p_online"],
     "rb_review": ["p_request", "p_action"],
     "rb_open": [],
     "rb_save": ["p_data", "p_rev", "p_restore"],

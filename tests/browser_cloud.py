@@ -174,6 +174,9 @@ def endpoint(db, calls, auth):
                     '"tier"',
                     "shippingCost",
                     "photoFrame",
+                    '"inventory"',
+                    '"receipts"',
+                    '"stock"',
                     '"image"',
                     '"expenses"',
                     '"totalExpense"',
@@ -345,6 +348,24 @@ def exercise(db, browser, url, out):
     assert live["image"]==sample_cycle["products"][0]["image"]
     assert live["photoFrame"]=={"mode":"cover","zoom":150,"x":50,"y":50}
     expect(candy.locator(".photo")).to_have_class("photo has-image photo-cover")
+    assert live["inventory"]["enabled"] and live["stock"]==sample_cycle["products"][0]["stock"]
+    assert live["inventory"]["receipts"][0]["qty"]==sample_cycle["products"][0]["stock"]
+    candy.locator("[data-act=inventory-manage]").click()
+    expect(admin.locator("[name=receiptQty]")).to_have_value(str(live["stock"]))
+    admin.locator("[name=receiptQty]").fill("500")
+    admin.locator("#receipt-add").click()
+    admin.locator("[name=receiptQty]").first.fill("200")
+    expect(admin.locator("#inv-total")).to_have_text("700")
+    shot("inventory-edit",admin,"dialog")
+    button(admin.locator("dialog"),"儲存").click()
+    expect(admin.locator("dialog")).not_to_be_visible()
+    live=call(db,"rb_open")["state"]["cycles"][0]["products"][0]
+    assert live["stock"]==700 and sorted(r["qty"] for r in live["inventory"]["receipts"])==[200,500]
+    nav("總覽")
+    shot("inventory-overview",admin,".inventory-overview")
+    nav("商品")
+    shot("inventory-products",admin,".product-grid")
+
     width(admin, 1370, 910)
     # Deterministically delay availability of the viewer image dimensions.
     # Cached asset images may already be decoded on faster CI runners.
@@ -624,11 +645,17 @@ def exercise(db, browser, url, out):
     sign_in(applicant, old)
     expect(applicant.locator("#cycle-picker option")).to_have_text("冬季禮盒預購")
     expect(applicant.locator(".brand")).to_contain_text("共同管理者")
+    button(admin,"更新名單").click()
+    expect(admin.locator("#presence-panel")).to_contain_text("2 人在線")
+    expect(admin.locator("#presence-panel")).to_contain_text(auth.mail)
+    shot("presence",admin,"#presence-panel")
     width(applicant, 390, 844)
     button(applicant, "更多").click()
     button(applicant.locator("dialog"), "管理者").click()
     expect(applicant.locator(".team-panel").first).to_be_visible()
     assert not applicant.locator("[data-act=team-revoke]").count()
+    expect(applicant.locator("#presence-panel")).to_contain_text("2 人在線")
+    shot("presence-mobile",applicant,"#presence-panel")
     shot("team-mobile", applicant)
     width(applicant, 1370, 910)
     button(applicant, "修改密碼").click()
@@ -650,6 +677,9 @@ def exercise(db, browser, url, out):
     expect(applicant.locator(".sidebar")).to_be_visible()
     decide("停用")
     expect(admin.locator("[data-act=team-restore]")).to_be_visible()
+    button(admin,"更新名單").click()
+    expect(admin.locator("#presence-panel")).to_contain_text("1 人在線")
+    expect(admin.locator("#presence-panel")).not_to_contain_text(auth.mail)
     button(applicant, "重新整理").click()
     feedback(applicant, "沒有管理權限")
     assert "森野商行" not in applicant.content()

@@ -193,6 +193,29 @@ def team_checks(db):
     assert decide(row, "approve")["state"] == "approved"
     decide(row, "approve", fail="REVIEW_CHANGED")
     assert status(member) == {"role": "manager"}
+    # Heartbeats derive identity server-side, aggregate distinct accounts and
+    # never mutate the book revision. Expiration is based on database time.
+    a,b,c=("00000000-0000-4000-8000-000000001001","00000000-0000-4000-8000-000000001002","00000000-0000-4000-8000-000000001003")
+    def ping(session, online=True, who=ADMIN, fail=None):
+        return call(db,"rb_presence",dict(p_session=session,p_online=online),who,fail)
+    def online(result): return {r["email"] for r in result["members"] if r["online"]}
+    rev=call(db,"rb_open")["meta"]["revision"]
+    ping(a,who=None,fail="permission denied")
+    ping(a,who=OTHER,fail="ADMIN_REQUIRED")
+    for role in ("anon","authenticated"):
+        db(f"set role {role};select * from robbit_private.manager_presence;","permission denied")
+    assert online(ping(a))=={"owner@example.test"}
+    assert online(ping(b,who=member))=={"owner@example.test","lin@example.test"}
+    assert online(ping(c,who=member))=={"owner@example.test","lin@example.test"}
+    # Member cannot remove an owner's session, and one tab leaving does not
+    # disconnect another tab of the same manager.
+    assert online(ping(a,False,member))=={"owner@example.test","lin@example.test"}
+    assert online(ping(b,False,member))=={"owner@example.test","lin@example.test"}
+    db(f"update robbit_private.manager_presence set last_seen=now()-interval '91 seconds' where user_id='{member}';")
+    assert online(ping(a))=={"owner@example.test"}
+    assert call(db,"rb_open")["meta"]["revision"]==rev
+    ping(c,who=member)
+    print("PASS presence: authenticated manager only, distinct users, leave scope, server expiry, no revision change.")
     fresh = call(db, "rb_open", who=member)
     assert fresh["state"] == data and fresh["meta"]["revision"] == 1
     data["cycles"][0]["name"] = "共同管理者更新"
@@ -220,6 +243,8 @@ def team_checks(db):
     decide(record("chen@example.test"), "restore", fail="IDENTITY_CHANGED")
     decide(record("lin@example.test"), "revoke")
     assert status(member) == {"role": "revoked"}
+    assert "lin@example.test" not in {r["email"] for r in ping(a)["members"]}
+    ping(c,who=member,fail="ADMIN_REQUIRED")
     for fn, args in [
         ("rb_open", {}),
         ("rb_snapshots", {}),
@@ -249,3 +274,24 @@ if __name__ == "__main__":
         run(db)
     with database() as db:
         team_checks(db)
+
+    import tempfile, shutil
+    from pathlib import Path
+    from testdb import ROOT
+    with tempfile.TemporaryDirectory() as temp:
+        old=Path(temp)
+        migrations=ROOT/"supabase/migrations"
+        for f in sorted(migrations.glob("*.sql"))[:2]: shutil.copyfile(f,old/f.name)
+        with database(old) as db:
+            ledger=sample()
+            assert ledger["cycles"][0]["products"][0]["stock"] is not None
+            assert call(db,"rb_open")["meta"]["revision"]==0
+            assert call(db,"rb_save",dict(p_data=ledger,p_rev=0,p_restore=False))["revision"]==1
+            snapshot=call(db,"rb_backup",dict(p_label="old inventory",p_rev=1))
+            before=call(db,"rb_open")
+            log=db(transaction(ADMIN))
+            assert log.count("Already applied:")==2 and "Staged: 20261218000100_presence.sql" in log
+            assert db(transaction(ADMIN)).count("Already applied:")==3
+            assert call(db,"rb_open")==before and call(db,"rb_snapshot",dict(p_id=snapshot))==ledger
+            assert call(db,"rb_presence",dict(p_session="00000000-0000-4000-8000-000000009000",p_online=True))["members"][0]["online"]
+            print("PASS populated V2.4.x database -> V2.5.0: two immutable migrations, one new migration, identical book and snapshot.")

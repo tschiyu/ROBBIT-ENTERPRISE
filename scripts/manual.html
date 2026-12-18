@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="UTF-8"><title>ROBBIT ENTERPRISE V2.4.1｜操作手冊</title>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><title>ROBBIT ENTERPRISE V2.5.0｜操作手冊</title>
 <style>
 @page{size:210mm 297mm;margin:0}*{box-sizing:border-box}
 :root{--pine:#194836;--ink:#19392d;--muted:#536b60;--tan:#ae5b2a;--line:#d7e0d9}
@@ -51,19 +51,22 @@ hr{border:none;border-top:1px solid var(--line);margin:21px 0}
 .formula{font-weight:700;padding:12px 16px;border-radius:9px;background:#e8f0e6;color:#23553d;line-height:1.8}
 .checklist td:first-child{white-space:normal;width:130px}.checklist td{padding:13px 12px;font-size:15px}
 #p19 code{white-space:nowrap}#p19 .checklist td{padding:9px 12px}#p4 h2{margin:12px 0 6px}#p4 .flow{margin:12px 0}#p4 aside{margin-top:10px}#p11 main>figure img{max-width:100%;max-height:365px;object-fit:contain;background:#f5f6f0}#p16 main>figure{width:628px;margin:0 auto 14px}
-.cover .screen{width:74%;margin:0 auto}.toc a{padding:6px 0}.toc{margin-top:19px}
+.cover .screen{width:74%;margin:0 auto}.toc a{padding:4px 0}.toc{margin-top:14px}
 #p21 td:first-child{white-space:normal;width:163px}
 #p23 h2,#p26 h2{margin-top:15px}
-#p23 .split h2{margin-top:0}
+#p23 .split h2{margin-top:0}#p23 main>figure{width:74%;margin:0 auto 12px}
 #p24 .split{margin-bottom:15px}
 #p28 figure{width:85%;margin:0 auto 9px}#p28 .lead{margin-bottom:10px}#p28 h2{margin:10px 0 5px}#p28 table{margin:6px 0}#p28 td,#p28 th{padding:6px 10px}#p28 aside{margin-top:8px;padding:10px 13px}#p28 p{margin:4px 0 7px}
 #p29 .lead,#p30 .lead{margin-bottom:12px}
 #p29 li{margin-bottom:8px}#p29 aside,#p30 aside{margin-top:9px}
 #p30 .split.phone{grid-template-columns:220px 1fr;gap:24px}
 #p30 td,#p30 th{padding:7px 10px}#p30 table{margin:8px 0}
+#p31 .lead,#p32 .lead{margin-bottom:12px}
+#p31 figure{margin:0 auto 8px}#p31 .split{gap:18px}#p31 .split figure{width:100%}#p31 .split li{font-size:14px;margin-bottom:8px}#p31 .split h2{margin:0 0 6px}#p31 .formula{padding:8px 12px}#p31 aside{margin-top:8px;padding:8px 13px;font-size:13px}
+#p32 .split.phone{grid-template-columns:245px 1fr;gap:20px}#p32 figure{margin-bottom:12px}#p32 table{margin:8px 0}#p32 td,#p32 th{padding:7px 10px}#p32 aside{margin-top:12px}
 </style></head><body>
 <section class="cover" data-ch="USER MANUAL"><main>
-<div class="cover-b"><div><span>ROBBIT ENTERPRISE　 /　 V2.4.1</span><h1>營運管理操作手冊</h1><p>管理者與帳號　／　營運收支　／　整本保存</p></div><img src="shot:logo"></div>
+<div class="cover-b"><div><span>ROBBIT ENTERPRISE　 /　 V2.5.0</span><h1>營運管理操作手冊</h1><p>營運收支　／　庫存管理　／　共同管理</p></div><img src="shot:logo"></div>
 <img class="screen" src="shot:dashboard">
 <div class="toc">
 <a href="#p2"><span>02</span>首次設定與上線</a><a href="#p4"><span>04</span>日後進版與 Actions</a>
@@ -75,6 +78,7 @@ hr{border:none;border-top:1px solid var(--line);margin:21px 0}
 <a href="#p23"><span>23</span>核准、拒絕與停用</a><a href="#p24"><span>24</span>忘記密碼與重設</a>
 <a href="#p25"><span>25</span>修改密碼與維持登入</a><a href="#p26"><span>26</span>整本保存至雲端或本機</a>
 <a href="#p27"><span>27</span>登記實際支出</a><a href="#p28"><span>28</span>訂單運費與收支</a><a href="#p29"><span>29</span>商品照片與構圖</a><a href="#p30"><span>30</span>大圖檢視及縮放</a>
+<a href="#p31"><span>31</span>庫存管理與分批進貨</a><a href="#p32"><span>32</span>管理者在線狀態</a>
 </div>
 </main></section>
 <section data-ch="首次設定　/　01"><main>
@@ -116,7 +120,7 @@ supabase.com:5432/postgres?sslmode=require</pre>
 <p class="lead">適用於已有 main 與 origin 的 ROBBIT 工作目錄。新電腦先安裝 Git for Windows、Python 3.10 以上，並完成 GitHub 寫入驗證。</p>
 <ol><li>先下載最新帳本備份。將新版 ZIP 完整解壓到 Git 目錄外的新資料夾。雙擊解壓後的 <b>update.bat</b>。</li>
 <li>預設路徑正確就按 Enter，或貼入包含 .git 的工作目錄。確認畫面上的擁有者、儲存庫與 main 分支，再輸入 <b>Y</b> 並按 Enter。</li></ol>
-<pre><span class="dim">ROBBIT ENTERPRISE V2.4.1 - GitHub update</span>
+<pre><span class="dim">ROBBIT ENTERPRISE V2.5.0 - GitHub update</span>
 Git working directory
 [<b>D:\_GitHub_Owner_WorkSpace\_ROBBIT-ENTERPRISE_Github</b>]:
 <span class="dim">Origin: tschiyu/ROBBIT-ENTERPRISE
@@ -127,7 +131,7 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <div class="flow"><div><b>檢查與同步</b>驗證 ZIP、版本與手冊<br>僅允許快轉 main</div><div><b>更新檔案</b>複製發行清單<br>移除已淘汰追蹤檔</div><div><b>提交與推送</b>一般 commit、push<br>核對遠端提交編號</div></div>
 <h2>如何判斷網站已更新</h2>
 <p>Push 成功後，開啟 Actions → ROBBIT Enterprise，確認同一個 commit 的下列三個工作都成功。已登入 GitHub CLI 的電腦會自動追蹤工作，其他 Windows 電腦會嘗試開啟 Actions 網頁。</p>
-<div class="flow"><div><b>Test and package</b>程式、資料庫、瀏覽器測試和完整 ZIP</div><div><b>Prepare Pages<br>and migrate</b>檢查公開檔案、套用新 SQL、驗證 API</div><div><b>Deploy Pages</b>開啟輸出的網址，確認顯示 V2.4.1</div></div>
+<div class="flow"><div><b>Test and package</b>程式、資料庫、瀏覽器測試和完整 ZIP</div><div><b>Prepare Pages<br>and migrate</b>檢查公開檔案、套用新 SQL、驗證 API</div><div><b>Deploy Pages</b>開啟輸出的網址，確認顯示 V2.5.0</div></div>
 <aside>本版的測試環境指定為 Ubuntu 24.04。Push 成功後，仍要等 Deploy Pages 通過才算上線。若安裝 Chromium 失敗，請看第 19 頁。日常進版無須手動執行 SQL。</aside>
 </main></section>
 <section data-ch="管理者　/　登入"><main>
@@ -153,7 +157,7 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <h1>從待辦找到今天要處理的訂單</h1>
 <p class="lead">先看左上角的營運週期。所有數字都以目前選擇的週期為範圍，取消的訂單不計入。</p>
 <figure><img src="shot:dashboard"><figcaption>圖 03　示範帳本有 8 筆有效訂單。待收款 6 筆，待出貨 3 筆，兩種狀態可重疊。</figcaption></figure>
-<div class="split"><div><h2>收款與出貨</h2><p>按「待收款」可同時查看未收與部分收款的訂單。按「待出貨」只列出尚未出貨的有效訂單。兩個入口都會自動帶入篩選條件。</p></div><div><h2>商品與庫存</h2><p>「低庫存」只列追蹤庫存且剩餘不超過 5 件的品項。收支結餘直接依本期收入與已登記支出計算。</p></div></div>
+<div class="split"><div><h2>收款與出貨</h2><p>按「待收款」可同時查看未收與部分收款的訂單。按「待出貨」只列出尚未出貨的有效訂單。兩個入口都會自動帶入篩選條件。</p></div><div><h2>商品與庫存</h2><p>「庫存追蹤」顯示所有啟用庫存管理的商品、總庫存、已訂購及在庫數量，並可直接維護進貨。詳見第 31 頁。</p></div></div>
 <h2>核對營收與應收</h2>
 <div class="formula">NT$10,797 營收 − NT$5,948.50 已收 ＝ NT$4,848.50 應收</div>
 <p class="tiny">「每日銷售」以最近銷售日為終點，顯示最多 14 天。收款進度按金額計算。其他裝置操作後，按右上「重新整理」取得最新帳本。</p>
@@ -164,19 +168,19 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <figure style="width:620px;margin:0 auto 18px"><img src="shot:cycle"><figcaption>圖 04　按「+ 週期」。請把預設的起訖日期改成實際接單期間。</figcaption></figure>
 <ol><li>輸入週期名稱，設定開始日與結束日。訂單和支出日期必須在區間內。若已有資料，縮短日期可能因既有訂單超出範圍而被拒絕。</li>
 <li>第一次可選「年節限定參考商品」，帶入七項商品及參考售價。也可從空白開始，或複製指定正式週期的商品、照片與價格。</li>
-<li>按「儲存」後會切換到新週期。複製商品時，總可供數量會重設。客戶、訂單、收款、支出及分享均需依本期建立。</li></ol>
+<li>按「儲存」後會切換到新週期。複製商品保留是否需庫存管理，進貨紀錄重設為空。客戶、訂單、收款、支出及分享均需依本期建立。</li></ol>
 <h2>結束活動時</h2>
 <p>「週期 → 封存」會關閉主要帳務編輯入口。可繼續檢視、匯出與管理分享。需要補登收款時，先按「重新開啟」。過了結束日不會自動封存。</p>
 <aside>封存後既有分享仍可使用到期。若要終止查帳，請另行撤銷。刪除週期前請先備份，系統會要求輸入完整名稱確認。</aside>
 </main></section>
 <section data-ch="日常操作　/　商品"><main>
-<h1>設定售價與可供數量</h1>
+<h1>設定售價與庫存管理</h1>
 <p class="lead">在「商品」搜尋名稱、規格或 SKU。按「新增商品」，或在商品卡按「編輯」。</p>
 <div class="split wide"><figure><img src="shot:product"><figcaption>圖 05　商品編輯畫面。可設定售價、庫存與照片。</figcaption></figure>
 <div><h2>品項與價格</h2><p>商品名稱必填。SKU 可留空，填寫時同一週期不可重複。規格可填 300g、1 組等。</p>
 <p>「價格類別」每行增加一個名稱。保留既有項目，最多 20 類。空白售價需在開單時補填。</p>
 <h2>進貨與其他支出</h2><p>商品卡保留所有類別售價。實際進貨、包裝等付款在「財務 → 新增支出」登記。既有訂單保留當時的成交價格。</p>
-<h2>庫存與照片</h2><p>總可供數量留空表示不追蹤。填 48 且有效訂單售出 12 件，剩餘 36 件。超量預購會要求確認。</p>
+<h2>庫存與照片</h2><p>選擇「庫存管理」是否需要。儲存後，按商品卡的「維護庫存」登記分批進貨；不管理顯示「在庫：不限」。超量預購仍須確認。詳見第 31 頁。</p>
 <p>可從相簿選照片，原檔不超過 30 MB，新照片最長邊不超過 1,200 px。預設依完整比例滿寬。圖解構圖與放大方式詳見第 29、30 頁。</p></div></div>
 <aside>商品已被歷史訂單使用時不能刪除。勿把進貨價與私人資訊填在客戶能看到的品名或規格。</aside>
 </main></section>
@@ -199,7 +203,7 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <div class="split wide"><figure><img src="shot:payment"><figcaption>圖 08　尚欠 1,040 元，本次只收 100 元。</figcaption></figure>
 <div><h2>登記收款</h2><p>按該列「收款」。金額預設為全部餘款，可改為部分金額，選日期與方式再按「登記收款」。可在週期結束後收款。</p>
 <h2>更新出貨狀態</h2><p>從「出貨」或「詳細 → 更改出貨狀態」選未出貨、已出貨或已交付。出貨狀態與收款進度各自管理。</p></div></div>
-<aside>收款登錯時，到「詳細 → 收款記錄 → 移除」再重登。此操作不會實際退款。取消訂單前須先處理已收款。取消後不計營收、該單運費及庫存，客戶也看不到該單。若運費已支付且無法取回，請另登支出。</aside>
+<aside>收款登錯時，到「詳細 → 收款記錄 → 移除」再重登。此操作不會實際退款。取消訂單前須先處理已收款。取消後不計營收、該單運費，並回補在庫數量，客戶也看不到該單。若運費已支付且無法取回，請另登支出。</aside>
 </main></section>
 <section data-ch="客戶管理　/　核對收件人"><main>
 <h1>核對客戶與本期帳款</h1>
@@ -298,7 +302,7 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <p class="lead">建議用兩個瀏覽器視窗，管理者使用原視窗，客戶使用無痕視窗。測試時請使用虛構名稱及金額。</p>
 <div class="flow"><div><b>管理者</b>建立兩位測試客戶<br>分別新增訂單</div><div><b>客戶 A</b>驗證對帳單<br>核對收款變化</div><div><b>管理者</b>撤銷與重新查詢<br>核對備份後再使用</div></div>
 <table class="checklist"><tr><th>檢查項目</th><th>預期結果</th></tr>
-<tr><td>01　版本</td><td>正式站登入後可見 V2.4.1。右上角「?」可開啟同版手冊。</td></tr>
+<tr><td>01　版本</td><td>正式站登入後可見 V2.5.0。右上角「?」可開啟同版手冊。</td></tr>
 <tr><td>02　隔離</td><td>用獨立的正式測試週期建立 A 與 B。兩筆訂單使用不同商品和金額。只替 A 建立分享。勿用內建示範週期測試外部分享。</td></tr>
 <tr><td>03　權限</td><td>無痕視窗打開 A 連結。錯誤碼不顯示資料，正確碼只顯示 A 的有效訂單。沒有 B、內部支出、聯絡資料、內部備註與修改按鈕。</td></tr>
 <tr><td>04　收款</td><td>管理者為 A 登記部分收款。客戶按「重新整理」後，看見新增還款，未付金額等額下降。B 的款項維持不變。</td></tr>
@@ -448,13 +452,38 @@ Execute all steps? [y/N] <b>Y</b></pre>
 <aside class="ok">檢視縮放不會儲存或更動商品構圖。若希望商品卡本身放大，請用前頁「編輯商品」操作。舊照片像素不足時，放大可能模糊；可重新上傳原本較高解析度的圖片。</aside>
 </main></section>
 
+<section data-ch="管理者　/　庫存管理"><main>
+<h1>分批進貨，自動更新在庫</h1>
+<p class="lead">先在新增／編輯商品選擇需要庫存管理並儲存。商品卡或總覽按「維護庫存」開始登記；不需管理的商品顯示「在庫：不限」。</p>
+<div class="split"><figure><img src="shot:inventory-edit"><figcaption>圖 35　維護庫存：逐筆登記日期及數量，保存前即時試算。</figcaption></figure>
+<div><h2>維護進貨紀錄</h2><ol><li>按「新增進貨」，填實際收貨日期、正整數數量及選填備註。</li><li>每次進貨新增一筆，也可直接修正舊紀錄或按「移除」。</li><li>確認總庫存與在庫，再按「儲存」。</li></ol></div></div>
+<div class="formula">總庫存＝500＋200＝700 件<br>在庫＝總庫存－所有未取消訂單數量<br>例如已訂購 120 件，在庫 580 件。</div>
+<figure style="width:80%;margin:8px auto 6px"><img src="shot:inventory-overview"><figcaption>圖 36　總覽「庫存追蹤」列出所有啟用庫存管理的商品，可直接維護。</figcaption></figure>
+<p>未收款及未出貨訂單也扣除，取消回補、恢復再扣除。超量接單仍須確認，可能呈現負數。商品可篩選管理／不限，並匯出商品及進貨 CSV。封存週期僅可查看。</p>
+<aside>舊總可供數量會保留為期初紀錄，日期暫用週期開始日，可修正。停用管理保留批次，複製新週期清空批次。進貨紀錄不自動產生財務支出，實際付款仍至財務頁登記。請所有管理者升至同版後再編輯。</aside>
+</main></section>
+
+<section data-ch="共同管理　/　在線狀態"><main>
+<h1>確認其他管理者是否在線</h1>
+<p class="lead">正式雲端站左側「管理者」，手機「更多 → 管理者」，查看「管理者在線狀態」。只有主管理者及已核准成員可以查看。</p>
+<figure><img src="shot:presence"><figcaption>圖 37　兩位管理者均在線時會顯示提醒；同一帳號多分頁只算一人。</figcaption></figure>
+<div class="split phone"><figure><img src="shot:presence-mobile"><figcaption>圖 38　手機也可查看在線人數、姓名及狀態。</figcaption></figure>
+<div><h2>如何判讀</h2><p>「在線」表示近期收到該帳號的連線訊號，不代表正在編輯。若有多人在線，請先協調操作，並在編輯前重新整理帳本。</p>
+<p>本機獨立版沒有雲端在線名單。網路或查詢失敗時，顯示狀態無法確認，不將所有人誤顯示離線。</p></div></div>
+<table><tr><th>情境</th><th>狀態更新</th></tr>
+<tr><td>正常使用</td><td>前景 App 約每 30 秒確認，開啟管理者頁也更新。</td></tr>
+<tr><td>關閉或斷線</td><td>90 秒未收到訊號即視為離線，背景頁籤可能被系統暫停。</td></tr>
+<tr><td>手動登出</td><td>嘗試立即移除該分頁的連線訊號；其他仍在線分頁不受影響。</td></tr></table>
+<aside>在線狀態僅供協調，並非編輯鎖。帳本仍由伺服器核對版本；遇到衝突不會自動合併。請先重新整理，核對現況後再提交。正常部署由 Actions 自動安裝在線功能，無須手動執行 SQL。</aside>
+</main></section>
+
 <script>
 const pages=[...document.querySelectorAll('section')];
 pages.forEach((p,i)=>{
  const num=String(i+1).padStart(2,'0');
  p.id='p'+(i+1);
  p.insertAdjacentHTML('afterbegin',`<header><b>ROBBIT ENTERPRISE</b><span>${p.dataset.ch}</span></header>`);
- p.insertAdjacentHTML('beforeend',`<footer><a href="#p1">ROBBIT　 /　 V2.4.1　　返回目錄</a><strong>${num}　 /　 ${pages.length}</strong></footer>`);
+ p.insertAdjacentHTML('beforeend',`<footer><a href="#p1">ROBBIT　 /　 V2.5.0　　返回目錄</a><strong>${num}　 /　 ${pages.length}</strong></footer>`);
 });
 </script>
 </body></html>

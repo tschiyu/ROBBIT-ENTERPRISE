@@ -1124,3 +1124,35 @@ dialog {
   .photo-view-stage { height: min(48dvh, 580px); }
   .photo-zoom-icon { width: 28px; height: 28px; bottom: 6px; right: 6px; }
 }
+
+/* V2.5 inventory and manager presence */
+.task-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+.task-grid > :last-child { grid-column:auto; }
+.inventory-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr)); gap:10px; }
+.inventory-item {border:1px solid var(--line,#e0e0d9); border-radius:12px; padding:12px; display:grid; gap:7px; background:#f7f8f3; min-width:0;}
+.inventory-title {display:flex; justify-content:space-between; align-items:baseline; gap:8px; overflow-wrap:anywhere;}
+.inventory-count {display:flex; align-items:baseline; gap:7px;}
+.inventory-count strong {font-size:28px; color:var(--green,#235b46); font-variant-numeric:tabular-nums;}
+.inventory-sub {font-size:13px; overflow-wrap:anywhere;}
+.inventory-item button {justify-self:start;}
+.inventory-card-info { display:flex; gap:8px; justify-content:space-between; flex-wrap:wrap; font-size:13px; color:var(--muted,#666); padding:8px 0;}
+button.inventory-manage {width:100%; margin-bottom:7px;}
+.inventory-hint {margin:0!important; font-size:13px;}
+.inventory-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px;}
+.inventory-stats div {background:#e9f0e8;border-radius:10px;padding:10px; min-width:0;}
+.inventory-stats span {display:block;font-size:13px;color:#536659;}
+.inventory-stats strong {font-size:clamp(17px,3.7vw,26px);overflow-wrap:anywhere; font-variant-numeric:tabular-nums;}
+.inventory-entry {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.7fr) minmax(0,1fr) auto;align-items:end;gap:8px; padding:10px; border:1px solid #dfe1d9;border-radius:10px;margin-bottom:8px; background:#f8f8f4;}
+.inventory-entry label {min-width:0;}
+.inventory-entry input {min-width:0;width:100%;box-sizing:border-box;}
+.presence-list {display:grid;gap:0;}
+.presence-row {display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #e0e0d9;}
+.presence-who {min-width:0; display:grid;gap:2px;overflow-wrap:anywhere;}
+.presence-status {white-space:nowrap;display:flex;align-items:center;gap:6px;font-weight:700;}
+.presence-status i {width:9px;height:9px;border-radius:50%;background:#aaa;}
+.presence-status.is-online {color:#235b46;}
+.presence-status.is-online i {background:#439361;}
+.presence-status.is-offline {color:#777;}
+.presence-help {font-size:12px;margin:10px 0 0!important;}
+@media(max-width:600px){.inventory-entry{grid-template-columns:minmax(0,1fr) minmax(0,1fr);} .inventory-entry .inventory-note{grid-column:1/-1;} .inventory-entry .receipt-remove{grid-column:2;justify-self:end;}}
+@media(max-width:460px){.inventory-grid{grid-template-columns:1fr 1fr;} .inventory-item{padding:9px;} .inventory-title{display:block;} .inventory-item button{width:100%;} .inventory-sub{font-size:12px;} }

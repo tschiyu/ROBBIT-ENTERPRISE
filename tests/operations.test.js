@@ -53,7 +53,7 @@ test('search, payment, fulfillment and date filters combine; canceled excluded f
   assert.equal(M.orderMatch(o, { payment: '已取消' }), true);
   assert.equal(M.orderMatch(o, { shipping: '未出貨' }), false);
 });
-test('only actionable collection, fulfillment and low-stock tasks remain', () => {
+test('only actionable collection and fulfillment tasks remain', () => {
   const d = M.demoCycle();
   const orders = M.activeOrders(d);
   d.products[0].cost = null;
@@ -61,8 +61,8 @@ test('only actionable collection, fulfillment and low-stock tasks remain', () =>
   let t = M.tasks(d);
   assert.equal(t.collect, orders.filter((o) => M.balance(o) > 0).length);
   assert.equal(t.ship, orders.filter((o) => o.fulfillment === '未出貨').length);
-  assert.deepEqual(Object.keys(t).sort(), ['collect', 'low', 'ship']);
-  assert.ok(t.low >= 1);
+  assert.deepEqual(Object.keys(t).sort(), ['collect', 'ship']);
+
 });
 test('schema 1 legacy state without demo property is compatible', () => {
   const c = M.newCycle('Legacy', '2026-12-01', '2026-12-31');

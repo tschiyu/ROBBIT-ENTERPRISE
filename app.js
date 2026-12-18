@@ -111,6 +111,11 @@ const linkFor = (cycleId, customerId) =>
   );
 function signOut(message = '已登出。', good = false) {
   clearInterval(accessTimer);
+  clearInterval(presenceTimer);
+  const departing = cloud;
+  const departingSession = presenceSession;
+  presenceSession = null;
+  presence = null;
   roster = null;
   rosterVersion++;
   const old = cloud;
@@ -120,6 +125,8 @@ function signOut(message = '已登出。', good = false) {
   links = [];
   legacyAvailable = false;
   if (old) {
+    // Best-effort leave for this tab only. The server expires lost requests.
+    if (departingSession && departing?.session?.token) departing.request('/rest/v1/rpc/rb_presence', {p_session:departingSession,p_online:false},departing.session.token).catch(()=>{});
     Device.forget(old);
     old.onExpired = null;
     old.logout();
@@ -139,7 +146,7 @@ function signOut(message = '已登出。', good = false) {
 }
 let resetClient = null,
   resetTimer,
-  accessTimer;
+  accessTimer, presenceTimer, presenceSession = null, presence = null;
 function endReset() {
   clearTimeout(resetTimer);
   const old = resetClient;
@@ -299,7 +306,12 @@ async function enterBook(cl, book, restore = false, guard = () => true) {
   if (!state.active && state.cycles.length) state.active = state.cycles[0].id;
   clearInterval(accessTimer);
   accessTimer = setInterval(checkAccess, 60000);
+  presenceSession = M.uid();
+  presence = null;
+  clearInterval(presenceTimer);
+  presenceTimer = setInterval(pollPresence,30000);
   go('home');
+  pollPresence();
   if (!kept) notify('瀏覽器無法保留登入。請允許網站儲存資料，並使用一般瀏覽模式。');
 }
 async function reopen() {
@@ -376,6 +388,38 @@ let roster = null,
   rosterVersion = 0;
 const teamPages = () => (cloud ? [...pages, ['team', 'shield', '管理者']] : pages);
 const reviewActions = { approve: '核准', reject: '拒絕', revoke: '停用', restore: '恢復權限' };
+function presencePanel() {
+  if (!navigator.onLine || !presence || Date.now()-presence.received>90000)
+    return '<div class="panel-top"><h2>管理者在線狀態</h2></div><p class="muted">在線狀態暫未確認，請確認連線或更新名單。</p><p class="muted">僅供協作參考，仍以帳本版本檢查防止覆蓋。</p>';
+  const rows=presence.members, online=rows.filter(m=>m.online).length;
+  return `<div class="panel-top"><h2>管理者在線狀態</h2>${badge(online+' 人在線')}</div>
+    ${online>1?'<div class="notice">目前有多位管理者在線。修改前建議先協調並重新整理帳本。</div>':''}
+    <div class="presence-list">${rows.map(m=>`<div class="presence-row"><div class="presence-who"><strong>${E(m.name)}${m.self?'（你）':''}</strong><bdi class="muted">${E(m.email)}</bdi></div><span class="presence-status ${m.online?'is-online':'is-offline'}"><i></i>${m.online?'在線':'離線'}</span></div>`).join('')}</div>
+    <p class="muted presence-help">每 30 秒更新；90 秒未收到訊號即視為離線（背景頁籤可能離線）。最近確認：${E(stamp(presence.asOf))}。在線不代表正在編輯。</p>`;
+}
+function updatePresencePanel() {
+  const el=$('#presence-panel');
+  if(el) el.innerHTML=presencePanel();
+}
+async function pollPresence() {
+  const cl=cloud, session=presenceSession;
+  if(!cl||!session||document.hidden||!navigator.onLine) {updatePresencePanel();return;}
+  if(cl.presencePending) return cl.presencePending;
+  cl.presencePending=(async()=>{
+    try {
+      const result=await cl.rpc('rb_presence',{p_session:session,p_online:true});
+      if(cl!==cloud || session!==presenceSession) return;
+      if(!Array.isArray(result.members)) throw Error('在線狀態格式錯誤');
+      presence={...result,received:Date.now()};
+    } catch {
+      if(cl===cloud && session===presenceSession) presence=null;
+    } finally {
+      if(cl===cloud && session===presenceSession) updatePresencePanel();
+      cl.presencePending=null;
+    }
+  })();
+  return cl.presencePending;
+}
 function team() {
   const owner = cloud.role === 'owner';
   const head = heading(
@@ -385,10 +429,11 @@ function team() {
   );
   const self = `<section class="panel account-card"><div class="account-summary"><span class="account-symbol">${icon('shield')}</span><div><div class="kicker">我的帳號　·　${roleName()}</div><strong>${E(cloudUser)}</strong></div></div>
       <div class="actions">${btn('修改密碼', 'change-password')}${btn('登出', 'cloud-logout', '', 'ghost')}</div></section>`;
+  const onlinePanel = `<section class="panel" id="presence-panel">${presencePanel()}</section>`;
   if (!roster)
     return (
       head +
-      self +
+      self + onlinePanel +
       '<div class="panel" role="status" id="team-loading">正在讀取申請與成員名單…</div>'
     );
   const entry = (m) => {
@@ -418,7 +463,7 @@ function team() {
     closed = rows.filter((m) => ['revoked', 'rejected'].includes(m.state));
   return (
     head +
-    self +
+    self + onlinePanel +
     `<section class="panel team-panel"><div class="panel-top"><h2>待審核 ${badge(String(pending.length), 'warn')}</h2><span class="muted">僅列出已驗證信箱的申請</span></div>
     ${pending.length ? '<p class="review-note">請透過其他管道核對完整信箱。姓名由申請人填寫，核准後會開放整本帳務。</p>' + pending.map(entry).join('') : '<p class="muted">目前沒有待審核申請。</p>'}</section>
     <section class="panel team-panel"><div class="panel-top"><h2>管理成員 ${badge(String(active.length + 1))}</h2><span class="muted">主管理者可停用或恢復共同管理者</span></div>
@@ -436,6 +481,7 @@ async function loadTeam() {
     if (cloud !== cl || ticket !== rosterVersion || page !== 'team') return;
     roster = result;
     $('#content').innerHTML = team();
+    pollPresence();
   } catch (e) {
     if (cloud === cl && ticket === rosterVersion && page === 'team') {
       roster = null;
@@ -899,7 +945,7 @@ function filterRows() {
           dateTo,
         });
     }
-    if (page === 'products' && productFilter !== 'all') fits = fits && el.dataset.low === 'true';
+    if (page === 'products' && productFilter !== 'all') fits = fits && el.dataset.inventory === productFilter;
     el.hidden = !fits;
     if (fits) count++;
   });
@@ -937,7 +983,8 @@ function home() {
     ) +
     `<div class="hero summary-strip"><div><span>${E(x.name)}</span><strong>${x.closed ? '週期已封存' : t.collect === 0 && t.ship === 0 ? '目前沒有待收款或待出貨訂單' : '待收款 ' + t.collect + ' 筆，待出貨 ' + t.ship + ' 筆'}</strong></div><div class="actions">${btn('查看全部訂單 ' + icon('arrow'), 'nav', 'orders', 'hero-btn')}${x.closed ? '' : btn('建立商品', 'product-new', '', 'hero-secondary')}</div></div>` +
     `<div class="metrics">${metric('銷售營收', F(s.revenue), '含運費、扣除折扣', '', 'chart')}${metric('已收款', F(s.receipts), '實收款項', 'green', 'wallet')}${metric('應收帳款', F(s.receivable), u.length + ' 位客戶待收', 'red', 'clock')}${metric('收支結餘', F(s.net), '銷售收入 − 已登記支出', s.net < 0 ? 'red' : 'green', 'chart')}</div>` +
-    `<section class="panel task-panel"><div class="panel-top"><h2>營運待辦</h2></div><div class="task-grid">${actionTile('待收款', t.collect, '未收／部分收款', 'wallet', 'task-orders', 'collect', 'warm')}${actionTile('待出貨', t.ship, '尚未出貨訂單', 'truck', 'task-orders', 'ship')}${actionTile('低庫存', t.low, '剩餘 ≤ 5 件', 'box', 'task-products', 'low')}</div></section>` +
+    `<section class="panel task-panel"><div class="panel-top"><h2>營運待辦</h2></div><div class="task-grid">${actionTile('待收款', t.collect, '未收／部分收款', 'wallet', 'task-orders', 'collect', 'warm')}${actionTile('待出貨', t.ship, '尚未出貨訂單', 'truck', 'task-orders', 'ship')}</div></section>` +
+    inventoryOverview(x) +
     `<div class="grid2">${salesTrend(x)}<section class="panel"><div class="panel-top"><div><h2>收款進度</h2><p class="muted">有效訂單的累計收款</p></div>${badge(Math.round(ratio) + '%')}</div><div class="receipt-value">${F(s.receipts)} <span>/ ${F(s.revenue)}</span></div><div class="bar big"><span style="width:${ratio}%"></span></div>${
       u.length
         ? u
@@ -973,13 +1020,62 @@ function home() {
     }</section></div>`
   );
 }
+function inventoryOverview(x) {
+  const tracked = x.products.filter(M.tracksStock);
+  return `<section class="panel inventory-overview"><div class="panel-top"><div><h2>庫存追蹤</h2><p class="muted">在庫 = 總庫存 − 有效訂單數量</p></div>${btn('商品管理','task-products','tracked','small ghost')}</div>
+    ${tracked.length ? `<div class="inventory-grid">${tracked.map(p => `<div class="inventory-item"><div class="inventory-title"><strong>${E(p.name)}</strong><span class="muted">${E(p.unit || '')}</span></div><div class="inventory-count"><span>在庫</span><strong>${M.stock(x,p)}</strong><span>件</span></div><div class="muted inventory-sub">總庫存 ${M.totalStock(x,p)}　已訂購 ${M.orderedQty(x,p)}</div>${btn(x.closed?'庫存紀錄':'維護庫存','inventory-manage',p.id,'small ghost')}</div>`).join('')}</div>` : empty('目前沒有需要庫存管理的商品','可在商品編輯中啟用庫存管理。')}</section>`;
+}
+function inventoryModal(id) {
+  const x = requireCycle(), p = find(x.products,id);
+  if (!p || !M.tracksStock(p)) throw Error('此商品未啟用庫存管理');
+  const receipts = M.inventory(x,p).receipts.sort((a,b)=>b.date.localeCompare(a.date));
+  const sold = M.orderedQty(x,p), readonly = x.closed;
+  const row = (r) => `<div class="inventory-entry" data-receipt-id="${E(r.id)}">
+    ${field('進貨日期',textInput('receiptDate',r.date,'date',readonly?'disabled':'required'))}
+    ${field('數量',textInput('receiptQty',r.qty,'number',readonly?'disabled':'required min="1" max="1000000" step="1"'))}
+    ${field('備註',textInput('receiptNote',r.note,'text',readonly?'disabled':'maxlength="2000"'),'inventory-note')}
+    ${readonly?'':'<button type="button" class="small danger ghost receipt-remove">移除</button>'}
+  </div>`;
+  const form = modal('庫存紀錄 · '+E(p.name),
+    `<div class="inventory-stats"><div><span>總庫存</span><strong id="inv-total">${M.totalStock(x,p)}</strong></div><div><span>已訂購</span><strong>${sold}</strong></div><div><span>在庫</span><strong id="inv-available">${M.stock(x,p)}</strong></div></div>
+     <p class="muted">扣除所有未取消訂單（含未付款及未出貨）。僅登記實際已收貨數量；進貨數量不會自動產生財務支出。</p>
+     <div class="panel-top"><h3>分批進貨紀錄</h3>${readonly?'':'<button type="button" class="small primary" id="receipt-add">＋ 新增進貨</button>'}</div>
+     <div id="inventory-receipts">${receipts.map(row).join('')}</div><p class="muted" id="receipt-empty" ${receipts.length?'hidden':''}>尚無進貨紀錄。</p>`,
+    readonly?null:async(fd,form)=>{
+      const rows=[...form.querySelectorAll('.inventory-entry')].map(el=>({
+        id:el.dataset.receiptId,date:el.querySelector('[name=receiptDate]').value,
+        qty:M.quantity(el.querySelector('[name=receiptQty]').value),
+        note:el.querySelector('[name=receiptNote]').value.trim()
+      }));
+      const fields=M.inventoryFields(true,rows);
+      await commit((s,w)=>Object.assign(find(w.products,id),fields));
+    });
+  if (readonly) return;
+  const list=form.querySelector('#inventory-receipts');
+  function calculate() {
+    const rows=[...list.querySelectorAll('.inventory-entry')];
+    const total=rows.reduce((sum,el)=>sum+(Number(el.querySelector('[name=receiptQty]').value)||0),0);
+    form.querySelector('#inv-total').textContent=total;
+    form.querySelector('#inv-available').textContent=total-sold;
+    form.querySelector('#receipt-empty').hidden=rows.length!==0;
+  }
+  form.querySelector('#receipt-add').onclick=()=>{
+    list.insertAdjacentHTML('afterbegin',row({id:M.uid(),date:M.today(),qty:'',note:''}));
+    list.querySelector('[name=receiptQty]').focus(); calculate();
+  };
+  list.addEventListener('input',calculate);
+  list.addEventListener('click',e=>{
+    const button=e.target.closest('.receipt-remove');
+    if(button && confirm('移除此筆進貨紀錄？按儲存後才會生效。')) {button.closest('.inventory-entry').remove();calculate();}
+  });
+}
 function photoStyle(frame) {
   // Values come from the validated model or from bounded native controls.
   return `--photo-zoom:${frame.zoom / 100};--photo-x:${frame.x}%;--photo-y:${frame.y}%`;
 }
 function productPhoto(p, n) {
   const frame = M.photoFrame(p);
-  return `<div class="photo ${p.image ? 'has-image photo-' + frame.mode : ''}" style="${photoStyle(frame)}">${p.image ? `<button type="button" class="photo-open" data-act="photo-view" data-id="${E(p.id)}" aria-label="放大查看 ${E(p.name)}" title="放大查看"><img loading="lazy" decoding="async" src="${E(p.image)}" alt="${E(p.name)}"><span class="photo-zoom-icon">${icon('zoom')}</span></button>` : icon('box')}<span class="photo-badge">${n === null ? '未追蹤庫存' : n <= 5 ? '低庫存 · ' + n : '在庫 ' + n}</span></div>`;
+  return `<div class="photo ${p.image ? 'has-image photo-' + frame.mode : ''}" style="${photoStyle(frame)}">${p.image ? `<button type="button" class="photo-open" data-act="photo-view" data-id="${E(p.id)}" aria-label="放大查看 ${E(p.name)}" title="放大查看"><img loading="lazy" decoding="async" src="${E(p.image)}" alt="${E(p.name)}"><span class="photo-zoom-icon">${icon('zoom')}</span></button>` : icon('box')}<span class="photo-badge">${'在庫：' + (n === null ? '不限' : n)}</span></div>`;
 }
 function products() {
   const x = c(),
@@ -1001,7 +1097,8 @@ function products() {
     ) +
     `<section class="panel filter-panel"><div class="filter"><div class="search-box">${icon('search')}<input id="search" placeholder="搜尋品名、規格或 SKU" aria-label="搜尋商品"></div><select id="product-filter" aria-label="商品篩選">${[
       ['all', '全部商品'],
-      ['low', '低庫存'],
+      ['tracked', '需庫存管理'],
+      ['unlimited', '在庫不限'],
     ]
       .map(([v, n]) => opt(v, n))
       .join('')}</select><select id="product-sort" aria-label="商品排序">${[
@@ -1012,16 +1109,16 @@ function products() {
       .map(([v, n]) => opt(v, n))
       .join(
         '',
-      )}</select></div><div class="filter-bottom"><span id="result-count"></span><div class="actions">${x.closed ? '' : btn('載入商品範本', 'template', '', 'small ghost')}${btn('匯出商品資料', 'export', 'catalog', 'small ghost')}</div></div></section><div class="product-grid">${ps
+      )}</select></div><div class="filter-bottom"><span id="result-count"></span><div class="actions">${x.closed ? '' : btn('載入商品範本', 'template', '', 'small ghost')}${btn('匯出商品資料', 'export', 'catalog', 'small ghost')}${btn('匯出進貨紀錄','export','inventory','small ghost')}</div></div></section><div class="product-grid">${ps
       .map((p) => {
         const n = M.stock(x, p),
           price = p.prices[x.tiers[0]];
-        return `<article class="product" data-search="${E([p.name, p.sku, p.unit].join(' '))}" data-low="${n !== null && n <= 5}">${productPhoto(p, n)}<div class="product-body"><div class="product-title"><h3>${E(p.name)}</h3><div class="muted">${E(p.unit || '無規格')} · ${E(p.sku || '無 SKU')}</div></div><div class="product-primary"><span>${E(x.tiers[0])}</span><strong>${F(price)}</strong></div><div class="prices">${x.tiers
+        return `<article class="product" data-search="${E([p.name, p.sku, p.unit].join(' '))}" data-inventory="${n === null ? 'unlimited' : 'tracked'}">${productPhoto(p, n)}<div class="product-body"><div class="product-title"><h3>${E(p.name)}</h3><div class="muted">${E(p.unit || '無規格')} · ${E(p.sku || '無 SKU')}</div></div><div class="product-primary"><span>${E(x.tiers[0])}</span><strong>${F(price)}</strong></div><div class="prices">${x.tiers
           .slice(1)
           .map((t) => `<div><span>${E(t)}</span><strong>${F(p.prices[t])}</strong></div>`)
           .join(
             '',
-          )}</div>${x.closed ? '' : `<div class="actions product-actions">${btn('編輯', 'product-edit', p.id, 'small')}${btn('刪除', 'product-delete', p.id, 'small danger ghost')}</div>`}</div></article>`;
+          )}</div>${n === null ? '' : `<div class="inventory-card-info"><span>總庫存 ${M.totalStock(x,p)} 件</span><span>訂單 ${M.orderedQty(x,p)} 件</span></div>${btn(x.closed ? '庫存紀錄' : '維護庫存', 'inventory-manage', p.id, 'inventory-manage small')}`}${x.closed ? '' : `<div class="actions product-actions">${btn('編輯', 'product-edit', p.id, 'small')}${btn('刪除', 'product-delete', p.id, 'small danger ghost')}</div>`}</div></article>`;
       })
       .join(
         '',
@@ -1280,7 +1377,7 @@ function cycleModal(id) {
               x.products = src.products.map((p) => ({
                 ...structuredClone(p),
                 id: M.uid(),
-                stock: null,
+                ...M.copyInventory(p),
                 cost: null,
                 pack: 0,
               }));
@@ -1421,7 +1518,7 @@ function productModal(id) {
   let img = p.image, frame = M.photoFrame(p), photoTicket = 0;
   let form = modal(
     id ? '編輯商品' : '新增商品',
-    `<div class="form-grid">${field('商品名稱', textInput('name', p.name, 'text', 'required maxlength="100"'), 'full')}${field('SKU / 商品編號', textInput('sku', p.sku, 'text', 'maxlength="50"'))}${field('規格 / 單位', textInput('unit', p.unit, 'text', 'placeholder="300g / 1組"'))}${x.tiers.map((t, i) => field(E(t), money('price' + i, p.prices[t], true))).join('')}${field('總可供銷售數量（空白不追蹤）', textInput('stock', p.stock ?? '', 'number', 'min="0" step="1" max="1000000"'), 'full')}<div class="full photo-editor"><h3>商品照片</h3><div class="photo-file-row"><label for="photo-file" class="sr-only">選擇商品照片</label><input id="photo-file" type="file" accept="image/*">${btn('移除照片', 'photo-clear', '', 'small')}</div><div id="photo-controls" ${img ? '' : 'hidden'}><div class="photo-editor-preview" id="photo-frame"><img class="photo-preview" id="photo-preview" ${img ? 'src="' + E(img) + '"' : ''} alt="商品照片構圖預覽" draggable="false"></div>${field('圖片版型', `<select id="photo-layout">${opt('auto','自動滿寬（完整比例）')}${opt('cover','固定 4:3 滿版（可裁切）')}</select>`)}<label>構圖縮放 <output id="photo-scale-text">100%</output><input id="photo-scale" type="range" min="100" max="300" step="1"></label><div id="photo-position" class="photo-position"><label>左右位置<input id="photo-x" type="range" min="0" max="100" step="1"></label><label>上下位置<input id="photo-y" type="range" min="0" max="100" step="1"></label></div><button type="button" id="photo-reset" class="small">恢復自動滿寬</button><p class="muted photo-tip">預設依原始比例滿寬、不裁切。放大或採固定比例時，可調整構圖位置；不改變已儲存照片。</p></div></div>${field('備註', area('note', p.note), 'full')}</div>`,
+    `<div class="form-grid">${field('商品名稱', textInput('name', p.name, 'text', 'required maxlength="100"'), 'full')}${field('SKU / 商品編號', textInput('sku', p.sku, 'text', 'maxlength="50"'))}${field('規格 / 單位', textInput('unit', p.unit, 'text', 'placeholder="300g / 1組"'))}${x.tiers.map((t, i) => field(E(t), money('price' + i, p.prices[t], true))).join('')}${field('庫存管理', `<select name="inventoryEnabled">${opt('no','不需要（在庫不限）',!M.tracksStock(p))}${opt('yes','需要（依進貨紀錄計算）',M.tracksStock(p))}</select>`, 'full')}<p class="muted full inventory-hint">需要庫存管理時，儲存商品後可按「維護庫存」登記每批進貨。停用追蹤會保留既有進貨紀錄。</p><div class="full photo-editor"><h3>商品照片</h3><div class="photo-file-row"><label for="photo-file" class="sr-only">選擇商品照片</label><input id="photo-file" type="file" accept="image/*">${btn('移除照片', 'photo-clear', '', 'small')}</div><div id="photo-controls" ${img ? '' : 'hidden'}><div class="photo-editor-preview" id="photo-frame"><img class="photo-preview" id="photo-preview" ${img ? 'src="' + E(img) + '"' : ''} alt="商品照片構圖預覽" draggable="false"></div>${field('圖片版型', `<select id="photo-layout">${opt('auto','自動滿寬（完整比例）')}${opt('cover','固定 4:3 滿版（可裁切）')}</select>`)}<label>構圖縮放 <output id="photo-scale-text">100%</output><input id="photo-scale" type="range" min="100" max="300" step="1"></label><div id="photo-position" class="photo-position"><label>左右位置<input id="photo-x" type="range" min="0" max="100" step="1"></label><label>上下位置<input id="photo-y" type="range" min="0" max="100" step="1"></label></div><button type="button" id="photo-reset" class="small">恢復自動滿寬</button><p class="muted photo-tip">預設依原始比例滿寬、不裁切。放大或採固定比例時，可調整構圖位置；不改變已儲存照片。</p></div></div>${field('備註', area('note', p.note), 'full')}</div>`,
     async (fd) => {
       let products = x.products,
         sku = val(fd, 'sku');
@@ -1435,7 +1532,7 @@ function productModal(id) {
         cost: p.cost ?? null,
         pack: p.pack ?? 0,
         prices: Object.fromEntries(x.tiers.map((t, i) => [t, M.cents(val(fd, 'price' + i), true)])),
-        stock: M.quantity(val(fd, 'stock'), true),
+        ...M.inventoryFields(val(fd, 'inventoryEnabled') === 'yes', M.inventory(x,p).receipts),
         image: img,
         ...(img && !M.isDefaultPhotoFrame(frame) ? {photoFrame: {...frame}} : {}),
         note: val(fd, 'note'),
@@ -1890,17 +1987,20 @@ function exportCSV(kind) {
     d = (n) => (n == null ? '' : n / 100);
   const rr = {
     catalog: [
-      ['SKU', '商品', '規格', ...x.tiers, '總可供數量', '剩餘庫存', '備註'],
+      ['SKU', '商品', '規格', ...x.tiers, '庫存管理', '總庫存', '已訂購數量', '在庫數量', '備註'],
       ...x.products.map((p) => [
         p.sku,
         p.name,
         p.unit,
         ...x.tiers.map((t) => d(p.prices[t])),
-        p.stock,
-        M.stock(x, p),
+        M.tracksStock(p) ? '需要' : '不需要',
+        M.totalStock(x,p) ?? '',
+        M.orderedQty(x,p),
+        M.stock(x, p) ?? '不限',
         p.note,
       ]),
     ],
+    inventory: [['SKU','商品','庫存管理','進貨日期','進貨數量','備註'], ...x.products.flatMap(p => M.inventory(x,p).receipts.map(r => [p.sku,p.name,M.tracksStock(p)?'需要':'不需要',r.date,r.qty,r.note]))],
     summary: [
       ['週期', x.name],
       ['日期', x.start, x.end],
@@ -2204,6 +2304,9 @@ async function runAction(a, id) {
     case 'photo-view':
       photoViewer(id);
       break;
+    case 'inventory-manage':
+      inventoryModal(id);
+      break;
     case 'tier-edit':
       tierModal();
       break;
@@ -2377,9 +2480,9 @@ dialog.addEventListener('close', () => {
 });
 window.addEventListener('storage', syncDevice);
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) checkAccess();
+  if (event.persisted) {checkAccess();pollPresence();}
 });
-document.addEventListener('visibilitychange', checkAccess);
+document.addEventListener('visibilitychange', () => {checkAccess();pollPresence();});
 window.addEventListener('hashchange', () => {
   if (!config || !/(?:^#|&)(access_token|refresh_token|type|error|error_code)=/.test(location.hash))
     return;
@@ -2397,10 +2500,11 @@ window.addEventListener('online', () => {
     reopen();
     return;
   }
-  checkAccess();
+  checkAccess();pollPresence();
   if (!dialog.open && (!config || cloud)) render();
 });
 window.addEventListener('offline', () => {
+  presence=null;updatePresencePanel();
   if (!dialog.open && (!config || cloud)) render();
 });
 window.addEventListener('beforeinstallprompt', (e) => {

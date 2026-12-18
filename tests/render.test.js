@@ -71,3 +71,12 @@ test('catalog offers full-width photo viewing including archived cycles', () => 
   assert.match(html,/aria-label="放大查看/);
   assert.doesNotMatch(html,/data-act="product-edit"/);
 });
+
+test('inventory dashboard and catalog replace the fixed-five warning',()=>{
+  const home=evalPage('home'), products=evalPage('products');
+  assert.match(home,/庫存追蹤/);
+  assert.match(products,/在庫：/);
+  assert.doesNotMatch(home+products,/低庫存|剩餘 ≤ 5|data-low/);
+  assert.match(products,/需庫存管理/);
+  assert.match(products,/維護庫存/);
+});
