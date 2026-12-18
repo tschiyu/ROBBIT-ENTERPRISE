@@ -945,7 +945,7 @@ function filterRows() {
           dateTo,
         });
     }
-    if (page === 'products' && productFilter !== 'all') fits = fits && el.dataset.inventory === productFilter;
+    if (page === 'products' && productFilter !== 'all') fits = fits && (productFilter==='bundle'?el.dataset.kind==='bundle':el.dataset.inventory === productFilter);
     el.hidden = !fits;
     if (fits) count++;
   });
@@ -1020,14 +1020,29 @@ function home() {
     }</section></div>`
   );
 }
+function componentText(x,parts) {
+  return (parts||[]).map(r=>(find(x.products,r.productId)?.name||'商品')+' × '+r.qty).join('、');
+}
+function stockText(n) { return n===null?'不限':String(n); }
 function inventoryOverview(x) {
-  const tracked = x.products.filter(M.tracksStock);
-  return `<section class="panel inventory-overview"><div class="panel-top"><div><h2>庫存追蹤</h2><p class="muted">在庫 = 總庫存 − 有效訂單數量</p></div>${btn('商品管理','task-products','tracked','small ghost')}</div>
-    ${tracked.length ? `<div class="inventory-grid">${tracked.map(p => `<div class="inventory-item"><div class="inventory-title"><strong>${E(p.name)}</strong><span class="muted">${E(p.unit || '')}</span></div><div class="inventory-count"><span>在庫</span><strong>${M.stock(x,p)}</strong><span>件</span></div><div class="muted inventory-sub">總庫存 ${M.totalStock(x,p)}　已訂購 ${M.orderedQty(x,p)}</div>${btn(x.closed?'庫存紀錄':'維護庫存','inventory-manage',p.id,'small ghost')}</div>`).join('')}</div>` : empty('目前沒有需要庫存管理的商品','可在商品編輯中啟用庫存管理。')}</section>`;
+  const tracked = x.products.filter(p=>M.stockManaged(x,p));
+  return `<section class="panel inventory-overview"><div class="panel-top"><div><h2>庫存追蹤</h2><p class="muted">單品扣除單售＋組合用量；組合依成分在庫計算可組合數</p></div>${btn('商品管理','task-products','tracked','small ghost')}</div>
+    ${tracked.length ? `<div class="inventory-grid">${tracked.map(p => {
+      const bundle=M.isBundle(p);
+      return `<div class="inventory-item"><div class="inventory-title"><strong>${E(p.name)}</strong><span class="muted">${E(p.unit || '')}</span></div><div class="inventory-count"><span>${bundle?'可組合':'在庫'}</span><strong>${M.stock(x,p)}</strong><span>${bundle?'組':'件'}</span></div><div class="muted inventory-sub">${bundle?'依成分庫存 · 已售 '+M.soldQty(x,p)+' 組':'總庫存 '+M.totalStock(x,p)+'　已用 '+M.orderedQty(x,p)+'（組合 '+M.componentQty(x,p)+'）'}</div>${bundle?btn('查看組成','bundle-detail',p.id,'small ghost'):btn(x.closed?'庫存紀錄':'維護庫存','inventory-manage',p.id,'small ghost')}</div>`;
+    }).join('')}</div>` : empty('目前沒有需要庫存管理的商品','可在商品編輯中啟用庫存管理。')}</section>`;
+}
+function bundleDetail(id) {
+  const x=requireCycle(),p=find(x.products,id);
+  if(!p||!M.isBundle(p)) throw Error('商品未設定組成');
+  const limits=M.bundleLimits(x,p);
+  modal('組合商品 · '+E(p.name),
+    `<div class="inventory-stats"><div><span>目前可組合</span><strong>${stockText(M.stock(x,p))}</strong></div><div><span>已售組數</span><strong>${M.soldQty(x,p)}</strong></div></div><p class="muted">每組消耗下列成分；所有組合與單售共用成分庫存。可組合數不是預留量，其他訂單會連動更新。</p>${table(['組成商品','每組用量','目前在庫','可供組數'],limits.map(r=>tr(td(E(r.name)),td(r.qty),td(stockText(r.available)),td(stockText(r.sets)))))}<p class="muted">未管理庫存的成分不限制組數。請到成分商品維護庫存。</p>`,
+    null);
 }
 function inventoryModal(id) {
   const x = requireCycle(), p = find(x.products,id);
-  if (!p || !M.tracksStock(p)) throw Error('此商品未啟用庫存管理');
+  if (!p || M.isBundle(p) || !M.tracksStock(p)) throw Error('此商品未啟用單品庫存管理');
   const receipts = M.inventory(x,p).receipts.sort((a,b)=>b.date.localeCompare(a.date));
   const sold = M.orderedQty(x,p), readonly = x.closed;
   const row = (r) => `<div class="inventory-entry" data-receipt-id="${E(r.id)}">
@@ -1037,8 +1052,8 @@ function inventoryModal(id) {
     ${readonly?'':'<button type="button" class="small danger ghost receipt-remove">移除</button>'}
   </div>`;
   const form = modal('庫存紀錄 · '+E(p.name),
-    `<div class="inventory-stats"><div><span>總庫存</span><strong id="inv-total">${M.totalStock(x,p)}</strong></div><div><span>已訂購</span><strong>${sold}</strong></div><div><span>在庫</span><strong id="inv-available">${M.stock(x,p)}</strong></div></div>
-     <p class="muted">扣除所有未取消訂單（含未付款及未出貨）。僅登記實際已收貨數量；進貨數量不會自動產生財務支出。</p>
+    `<div class="inventory-stats"><div><span>總庫存</span><strong id="inv-total">${M.totalStock(x,p)}</strong></div><div><span>已使用（單售＋組合）</span><strong>${sold}</strong></div><div><span>在庫</span><strong id="inv-available">${M.stock(x,p)}</strong></div></div>
+     <p class="muted">單售 ${M.directQty(x,p)} 件 · 組合用量 ${M.componentQty(x,p)} 件。</p><p class="muted">扣除所有未取消訂單（含未付款及未出貨）的單售及組合用量。僅登記實際已收貨數量；進貨數量不會自動產生財務支出。</p>
      <div class="panel-top"><h3>分批進貨紀錄</h3>${readonly?'':'<button type="button" class="small primary" id="receipt-add">＋ 新增進貨</button>'}</div>
      <div id="inventory-receipts">${receipts.map(row).join('')}</div><p class="muted" id="receipt-empty" ${receipts.length?'hidden':''}>尚無進貨紀錄。</p>`,
     readonly?null:async(fd,form)=>{
@@ -1099,6 +1114,7 @@ function products() {
       ['all', '全部商品'],
       ['tracked', '需庫存管理'],
       ['unlimited', '在庫不限'],
+      ['bundle', '組合商品'],
     ]
       .map(([v, n]) => opt(v, n))
       .join('')}</select><select id="product-sort" aria-label="商品排序">${[
@@ -1113,12 +1129,12 @@ function products() {
       .map((p) => {
         const n = M.stock(x, p),
           price = p.prices[x.tiers[0]];
-        return `<article class="product" data-search="${E([p.name, p.sku, p.unit].join(' '))}" data-inventory="${n === null ? 'unlimited' : 'tracked'}">${productPhoto(p, n)}<div class="product-body"><div class="product-title"><h3>${E(p.name)}</h3><div class="muted">${E(p.unit || '無規格')} · ${E(p.sku || '無 SKU')}</div></div><div class="product-primary"><span>${E(x.tiers[0])}</span><strong>${F(price)}</strong></div><div class="prices">${x.tiers
+        return `<article class="product" data-search="${E([p.name, p.sku, p.unit].join(' '))}" data-inventory="${n === null ? 'unlimited' : 'tracked'}" data-kind="${M.isBundle(p)?'bundle':'single'}">${productPhoto(p, n)}<div class="product-body"><div class="product-title"><h3>${E(p.name)}</h3>${M.isBundle(p)?'<span class="bundle-label">組合商品</span>':''}<div class="muted">${E(p.unit || '無規格')} · ${E(p.sku || '無 SKU')}</div></div><div class="product-primary"><span>${E(x.tiers[0])}</span><strong>${F(price)}</strong></div><div class="prices">${x.tiers
           .slice(1)
           .map((t) => `<div><span>${E(t)}</span><strong>${F(p.prices[t])}</strong></div>`)
           .join(
             '',
-          )}</div>${n === null ? '' : `<div class="inventory-card-info"><span>總庫存 ${M.totalStock(x,p)} 件</span><span>訂單 ${M.orderedQty(x,p)} 件</span></div>${btn(x.closed ? '庫存紀錄' : '維護庫存', 'inventory-manage', p.id, 'inventory-manage small')}`}${x.closed ? '' : `<div class="actions product-actions">${btn('編輯', 'product-edit', p.id, 'small')}${btn('刪除', 'product-delete', p.id, 'small danger ghost')}</div>`}</div></article>`;
+          )}</div>${M.isBundle(p)?`<div class="bundle-card"><strong>可組合：${stockText(n)}${n===null?'':' 組'}</strong><div class="muted">${E(componentText(x,p.components))}</div></div>${btn('查看組成','bundle-detail',p.id,'inventory-manage small')}`:n === null ? '' : `<div class="inventory-card-info"><span>總庫存 ${M.totalStock(x,p)} 件</span><span>已用 ${M.orderedQty(x,p)} 件</span></div>${btn(x.closed ? '庫存紀錄' : '維護庫存', 'inventory-manage', p.id, 'inventory-manage small')}`}${x.closed ? '' : `<div class="actions product-actions">${btn('編輯', 'product-edit', p.id, 'small')}${btn('刪除', 'product-delete', p.id, 'small danger ghost')}</div>`}</div></article>`;
       })
       .join(
         '',
@@ -1374,13 +1390,7 @@ function cycleModal(id) {
             let src = find(s.cycles, copy);
             if (src) {
               x.tiers = [...src.tiers];
-              x.products = src.products.map((p) => ({
-                ...structuredClone(p),
-                id: M.uid(),
-                ...M.copyInventory(p),
-                cost: null,
-                pack: 0,
-              }));
+              x.products = M.copyProducts(src);
             }
           }
           s.cycles.push(x);
@@ -1516,13 +1526,28 @@ function productModal(id) {
       image: '',
     };
   let img = p.image, frame = M.photoFrame(p), photoTicket = 0;
+  const candidates=x.products.filter(q=>q.id!==p.id&&!M.isBundle(q));
+  const preset=M.presetComponents(x,p), history=M.legacyBundleLines(x,p.id), priorBundle=M.isBundle(p);
+  const compRow=(r={productId:'',qty:1})=>`<div class="bundle-entry">${field('組成商品',`<select name="componentProduct">${opt('','請選擇商品',!r.productId)}${candidates.map(q=>opt(q.id,q.name+(q.unit?' · '+q.unit:'')+(q.sku?' · '+q.sku:''),q.id===r.productId)).join('')}</select>`)}${field('每組數量',textInput('componentQty',r.qty,'number','min="1" max="1000000" step="1"'))}<button type="button" class="small danger ghost component-remove">移除</button></div>`;
   let form = modal(
     id ? '編輯商品' : '新增商品',
-    `<div class="form-grid">${field('商品名稱', textInput('name', p.name, 'text', 'required maxlength="100"'), 'full')}${field('SKU / 商品編號', textInput('sku', p.sku, 'text', 'maxlength="50"'))}${field('規格 / 單位', textInput('unit', p.unit, 'text', 'placeholder="300g / 1組"'))}${x.tiers.map((t, i) => field(E(t), money('price' + i, p.prices[t], true))).join('')}${field('庫存管理', `<select name="inventoryEnabled">${opt('no','不需要（在庫不限）',!M.tracksStock(p))}${opt('yes','需要（依進貨紀錄計算）',M.tracksStock(p))}</select>`, 'full')}<p class="muted full inventory-hint">需要庫存管理時，儲存商品後可按「維護庫存」登記每批進貨。停用追蹤會保留既有進貨紀錄。</p><div class="full photo-editor"><h3>商品照片</h3><div class="photo-file-row"><label for="photo-file" class="sr-only">選擇商品照片</label><input id="photo-file" type="file" accept="image/*">${btn('移除照片', 'photo-clear', '', 'small')}</div><div id="photo-controls" ${img ? '' : 'hidden'}><div class="photo-editor-preview" id="photo-frame"><img class="photo-preview" id="photo-preview" ${img ? 'src="' + E(img) + '"' : ''} alt="商品照片構圖預覽" draggable="false"></div>${field('圖片版型', `<select id="photo-layout">${opt('auto','自動滿寬（完整比例）')}${opt('cover','固定 4:3 滿版（可裁切）')}</select>`)}<label>構圖縮放 <output id="photo-scale-text">100%</output><input id="photo-scale" type="range" min="100" max="300" step="1"></label><div id="photo-position" class="photo-position"><label>左右位置<input id="photo-x" type="range" min="0" max="100" step="1"></label><label>上下位置<input id="photo-y" type="range" min="0" max="100" step="1"></label></div><button type="button" id="photo-reset" class="small">恢復自動滿寬</button><p class="muted photo-tip">預設依原始比例滿寬、不裁切。放大或採固定比例時，可調整構圖位置；不改變已儲存照片。</p></div></div>${field('備註', area('note', p.note), 'full')}</div>`,
+    `<div class="form-grid">${field('商品名稱', textInput('name', p.name, 'text', 'required maxlength="100"'), 'full')}${field('SKU / 商品編號', textInput('sku', p.sku, 'text', 'maxlength="50"'))}${field('規格 / 單位', textInput('unit', p.unit, 'text', 'placeholder="300g / 1組"'))}${x.tiers.map((t, i) => field(E(t), money('price' + i, p.prices[t], true))).join('')}${field('商品類型',`<select name="productKind">${opt('single','單一商品',!priorBundle)}${opt('bundle','組合商品',priorBundle)}</select>`,'full')}<div class="full bundle-editor" id="bundle-editor" ${priorBundle?'':'hidden'}><div class="panel-top"><h3>組合商品組成</h3><button type="button" id="component-add" class="small">＋ 加入商品</button></div>${preset?`<button type="button" id="component-preset" class="small">套用${E(p.name)}組成</button>`:''}<div id="component-rows">${M.components(p).map(compRow).join('')}</div><p class="muted">由既有單一商品組成；每售出一組即按每組用量扣除成分庫存。不需另外登記禮盒庫存。</p>${history.length?`<label class="bundle-history"><input type="checkbox" name="applyHistory" ${priorBundle?'':'checked'}><span>同時套用未設定組成的既有訂單（${history.length} 筆品項、${history.reduce((n,l)=>n+l.qty,0)} 組，含取消紀錄）</span></label><p class="muted">取消的訂單仍不扣庫存，恢復時才扣；已保存組成的歷史品項不會被修改。</p>`:''}<div id="bundle-preview" class="bundle-preview" aria-live="polite"></div></div><div class="full" id="single-inventory" ${priorBundle?'hidden':''}>${field('庫存管理', `<select name="inventoryEnabled">${opt('no','不需要（在庫不限）',!M.tracksStock(p))}${opt('yes','需要（依進貨紀錄計算）',M.tracksStock(p))}</select>`)}<p class="muted inventory-hint">需要庫存管理時，儲存商品後可按「維護庫存」登記每批進貨。停用追蹤會保留既有進貨紀錄。</p></div><div class="full photo-editor"><h3>商品照片</h3><div class="photo-file-row"><label for="photo-file" class="sr-only">選擇商品照片</label><input id="photo-file" type="file" accept="image/*">${btn('移除照片', 'photo-clear', '', 'small')}</div><div id="photo-controls" ${img ? '' : 'hidden'}><div class="photo-editor-preview" id="photo-frame"><img class="photo-preview" id="photo-preview" ${img ? 'src="' + E(img) + '"' : ''} alt="商品照片構圖預覽" draggable="false"></div>${field('圖片版型', `<select id="photo-layout">${opt('auto','自動滿寬（完整比例）')}${opt('cover','固定 4:3 滿版（可裁切）')}</select>`)}<label>構圖縮放 <output id="photo-scale-text">100%</output><input id="photo-scale" type="range" min="100" max="300" step="1"></label><div id="photo-position" class="photo-position"><label>左右位置<input id="photo-x" type="range" min="0" max="100" step="1"></label><label>上下位置<input id="photo-y" type="range" min="0" max="100" step="1"></label></div><button type="button" id="photo-reset" class="small">恢復自動滿寬</button><p class="muted photo-tip">預設依原始比例滿寬、不裁切。放大或採固定比例時，可調整構圖位置；不改變已儲存照片。</p></div></div>${field('備註', area('note', p.note), 'full')}</div>`,
     async (fd) => {
       let products = x.products,
         sku = val(fd, 'sku');
       if (sku && products.some((q) => q.id !== p.id && q.sku === sku)) throw Error('SKU 已存在');
+      const bundle=val(fd,'productKind')==='bundle';
+      const parts=bundle?readComponents():[];
+      if(bundle&&!M.validComponents(x,p.id,parts)) throw Error('組合需至少一項既有單一商品；不可重複、組合套組合或設定不存在的商品，且每組數量須大於零');
+      if(bundle&&M.referencedAsComponent(x,p.id)) throw Error('此商品已被其他組合或歷史組合訂單使用，不可改為組合商品');
+      if(bundle&&!priorBundle&&M.tracksStock(p)&&!confirm('組合改由成分庫存計算，將停止此商品自身庫存管理，原進貨紀錄仍保留。確認？')) throw Error('已取消轉換');
+      const adopt=bundle&&fd.has('applyHistory');
+      if(adopt) {
+        const copy=structuredClone(x);M.applyBundleHistory(copy,p.id,parts);
+        const a=M.orderDemand(x),b=M.orderDemand(copy);
+        const warnings=x.products.filter(q=>M.tracksStock(q)&&(b.get(q.id)||0)>(a.get(q.id)||0)&&M.totalStock(x,q)<(b.get(q.id)||0)).map(q=>q.name+'：套用後在庫 '+(M.totalStock(x,q)-(b.get(q.id)||0)));
+        if(warnings.length&&!confirm('套用既有訂單後將有超量庫存：\n'+warnings.join('\n')+'\n仍要儲存？')) throw Error('已取消儲存');
+      }
       let newP = {
         id: p.id,
         name: req(fd, 'name', '商品名稱'),
@@ -1532,7 +1557,8 @@ function productModal(id) {
         cost: p.cost ?? null,
         pack: p.pack ?? 0,
         prices: Object.fromEntries(x.tiers.map((t, i) => [t, M.cents(val(fd, 'price' + i), true)])),
-        ...M.inventoryFields(val(fd, 'inventoryEnabled') === 'yes', M.inventory(x,p).receipts),
+        ...M.inventoryFields(!bundle&&val(fd, 'inventoryEnabled') === 'yes', M.inventory(x,p).receipts),
+        ...(bundle?{components:parts}:{}),
         image: img,
         ...(img && !M.isDefaultPhotoFrame(frame) ? {photoFrame: {...frame}} : {}),
         note: val(fd, 'note'),
@@ -1541,9 +1567,51 @@ function productModal(id) {
         let i = w.products.findIndex((q) => q.id === p.id);
         if (i < 0) w.products.push(newP);
         else w.products[i] = newP;
+        if(adopt) M.applyBundleHistory(w,p.id,parts);
       });
     },
   );
+  const kind=form.elements.productKind, editor=form.querySelector('#bundle-editor'),
+    rows=form.querySelector('#component-rows'), single=form.querySelector('#single-inventory');
+  function readComponents() {
+    return [...rows.querySelectorAll('.bundle-entry')].map(row=>({
+      productId:row.querySelector('[name=componentProduct]').value,
+      qty:M.quantity(row.querySelector('[name=componentQty]').value)
+    }));
+  }
+  function previewBundle() {
+    const box=form.querySelector('#bundle-preview');
+    try {
+      const parts=readComponents();
+      if(!M.validComponents(x,p.id,parts)) throw Error('請選擇不同商品及正整數用量');
+      const trial=structuredClone(x), target=find(trial.products,p.id);
+      const draft={...structuredClone(p),components:parts,...M.inventoryFields(false,M.inventory(x,p).receipts)};
+      if(target) Object.assign(target,draft);else trial.products.push(draft);
+      if(form.elements.applyHistory?.checked) M.applyBundleHistory(trial,p.id,parts);
+      const limits=M.bundleLimits(trial,draft);
+      box.innerHTML=`<strong>儲存後可組合：${stockText(M.stock(trial,draft))}${M.stock(trial,draft)===null?'':' 組'}</strong><div class="bundle-preview-list">${limits.map(r=>`<div><span>${E(r.name)} × ${r.qty}</span><span>在庫：${stockText(r.available)}</span></div>`).join('')}</div>`;
+    } catch(e) {box.textContent='請選擇不同商品並填寫每組正整數用量。';}
+  }
+  function toggleKind() {
+    const bundle=kind.value==='bundle';
+    editor.hidden=!bundle;single.hidden=bundle;
+    form.elements.inventoryEnabled.disabled=bundle;
+    for(const el of rows.querySelectorAll('select,input')) el.disabled=!bundle;
+    if(bundle&&rows.children.length===0) rows.innerHTML=(preset||[{productId:'',qty:1}]).map(compRow).join('');
+    if(bundle) {for(const el of rows.querySelectorAll('select,input')) el.disabled=false;previewBundle();}
+  }
+  kind.onchange=toggleKind;
+  form.querySelector('#component-add').onclick=()=>{
+    if(rows.children.length>=100) return notify('最多 100 項組成商品');
+    rows.insertAdjacentHTML('beforeend',compRow());previewBundle();
+  };
+  const presetButton=form.querySelector('#component-preset');
+  if(presetButton) presetButton.onclick=()=>{rows.innerHTML=preset.map(compRow).join('');previewBundle();};
+  rows.addEventListener('click',e=>{const b=e.target.closest('.component-remove');if(b){b.closest('.bundle-entry').remove();previewBundle();}});
+  rows.addEventListener('input',previewBundle);
+  rows.addEventListener('change',previewBundle);
+  if(form.elements.applyHistory) form.elements.applyHistory.onchange=previewBundle;
+  toggleKind();
   const file = form.querySelector('#photo-file'),
     preview = form.querySelector('#photo-preview'),
     container = form.querySelector('#photo-frame'),
@@ -1675,6 +1743,10 @@ function legacyShippingNote(o) {
     ? `<p class="muted shipping-legacy">舊單原登記實際運費 ${F(o.shippingCost)}；依本版規則，客人自付運費 ${F(o.shipping)} 同額列支。舊值保留供核對。</p>`
     : '';
 }
+function confirmStock(x,lines,previous=[]) {
+  const warnings=M.shortages(x,lines,previous);
+  if(warnings.length&&!confirm('以下成分或單品庫存不足：\n'+warnings.map(r=>r.name+'：可用 '+r.available+'，需求 '+r.required).join('\n')+'\n仍要以超量訂單儲存？')) throw Error('已取消儲存');
+}
 function orderModal(id, customerId = '') {
   let x = writable(),
     old = find(x.orders, id);
@@ -1699,7 +1771,7 @@ function orderModal(id, customerId = '') {
       };
   let form = modal(
     id ? '編輯訂單' : '新增銷售訂單',
-    `<div class="form-grid">${field('訂單日期', textInput('date', draft.date, 'date', `min="${x.start}" max="${x.end}" required`))}${field('客戶', `<select name="customerId" required>${opt('', '請選擇客戶', !draft.customerId)}${x.customers.map((u) => opt(u.id, u.name + ' · ' + (u.phone || u.id.slice(0, 8)), u.id === draft.customerId)).join('')}${opt('__new', '＋ 快速新增客戶')}</select>`)}<div class="full" id="new-client" hidden>${field('新客戶名稱', textInput('customerName', '', 'text', 'maxlength="100"'))}${field('電話／LINE', textInput('phone', '', 'text', 'maxlength="100"'))}</div>${field('價格類別', select('tier', x.tiers, draft.tier))}${field('出貨狀態', select('fulfillment', ['未出貨', '已出貨', '已交付'], draft.fulfillment))}<div class="full"><div class="panel-top"><h3>銷售品項</h3><button type="button" id="add-line" class="small">＋ 加入商品</button></div><div id="lines"></div><div class="muted">成交單價會保留快照，可手動調整。</div></div>${field('整單折扣', money('discount', draft.discount))}<div class="full shipping-box"><h3>訂單運費</h3><div class="form-grid">${field('運費方式', `<select name="shippingMode">${opt('none', '無運費／自取', M.shippingMode(draft) === 'none')}${opt('buyer', '客人自付運費', M.shippingMode(draft) === 'buyer')}${opt('free', '免運（賣方負擔）', M.shippingMode(draft) === 'free')}</select>`)}<label id="shipping-amount-box"><span id="shipping-amount-label">運費金額</span>${money('shippingAmount', M.shippingExpense(draft))}</label></div><p id="shipping-help" class="muted"></p><div id="shipping-preview" class="shipping-preview" aria-live="polite"></div>${legacyShippingNote(draft)}</div>${!old ? `<div class="full payment-box"><h3>初次收款（選填）</h3><div class="form-grid">${field('本次已收金額', money('initialPaid', 0))}${field('付款方式', select('initialMethod', ['現金', '轉帳', 'LINE Pay', '信用卡', '其他'], '轉帳'))}</div><p class="muted">填 0 表示稍後收款；此筆收款日期為今天。</p></div>` : ''}${field('備註', area('note', draft.note), 'full')}<div class="full totals" id="order-total"></div></div>`,
+    `<div class="form-grid">${field('訂單日期', textInput('date', draft.date, 'date', `min="${x.start}" max="${x.end}" required`))}${field('客戶', `<select name="customerId" required>${opt('', '請選擇客戶', !draft.customerId)}${x.customers.map((u) => opt(u.id, u.name + ' · ' + (u.phone || u.id.slice(0, 8)), u.id === draft.customerId)).join('')}${opt('__new', '＋ 快速新增客戶')}</select>`)}<div class="full" id="new-client" hidden>${field('新客戶名稱', textInput('customerName', '', 'text', 'maxlength="100"'))}${field('電話／LINE', textInput('phone', '', 'text', 'maxlength="100"'))}</div>${field('價格類別', select('tier', x.tiers, draft.tier))}${field('出貨狀態', select('fulfillment', ['未出貨', '已出貨', '已交付'], draft.fulfillment))}<div class="full"><div class="panel-top"><h3>銷售品項</h3><button type="button" id="add-line" class="small">＋ 加入商品</button></div><div id="lines"></div><div class="muted">成交單價與組合組成會保留快照；單價可手動調整。</div><div id="stock-warning" class="notice stock-warning" hidden aria-live="polite"></div></div>${field('整單折扣', money('discount', draft.discount))}<div class="full shipping-box"><h3>訂單運費</h3><div class="form-grid">${field('運費方式', `<select name="shippingMode">${opt('none', '無運費／自取', M.shippingMode(draft) === 'none')}${opt('buyer', '客人自付運費', M.shippingMode(draft) === 'buyer')}${opt('free', '免運（賣方負擔）', M.shippingMode(draft) === 'free')}</select>`)}<label id="shipping-amount-box"><span id="shipping-amount-label">運費金額</span>${money('shippingAmount', M.shippingExpense(draft))}</label></div><p id="shipping-help" class="muted"></p><div id="shipping-preview" class="shipping-preview" aria-live="polite"></div>${legacyShippingNote(draft)}</div>${!old ? `<div class="full payment-box"><h3>初次收款（選填）</h3><div class="form-grid">${field('本次已收金額', money('initialPaid', 0))}${field('付款方式', select('initialMethod', ['現金', '轉帳', 'LINE Pay', '信用卡', '其他'], '轉帳'))}</div><p class="muted">填 0 表示稍後收款；此筆收款日期為今天。</p></div>` : ''}${field('備註', area('note', draft.note), 'full')}<div class="full totals" id="order-total"></div></div>`,
     async (fd, form) => {
       let lines = readLines(true);
       let cid = val(fd, 'customerId'),
@@ -1747,21 +1819,7 @@ function orderModal(id, customerId = '') {
       }
       if (obj.discount > M.linesSum(obj)) throw Error('折扣不得大於品項銷售額');
       if (M.received(obj) > M.total(obj)) throw Error('修改後金額不得低於已收款；請先調整收款');
-      let quantities = new Map();
-      for (let l of lines) quantities.set(l.productId, (quantities.get(l.productId) || 0) + l.qty);
-      let previous = old?.lines || [];
-      for (let [pid, q] of quantities) {
-        let p = find(x.products, pid),
-          available = M.stock(x, p);
-        if (available != null) {
-          available += previous.filter((l) => l.productId === pid).reduce((a, l) => a + l.qty, 0);
-          if (
-            q > available &&
-            !confirm(p.name + ' 的可用庫存為 ' + available + '，仍要以超量訂單儲存？')
-          )
-            throw Error('已取消儲存');
-        }
-      }
+      confirmStock(x,lines,old?.lines||[]);
       await commit((s, w) => {
         if (newCustomer) w.customers.push(newCustomer);
         let ix = w.orders.findIndex((a) => a.id === obj.id);
@@ -1802,16 +1860,26 @@ function orderModal(id, customerId = '') {
     let div = document.createElement('div');
     div.className = 'order-line';
     div.innerHTML = `<div class="line-head"><select class="line-product" aria-label="商品">${x.products.map((q) => opt(q.id, q.name + ' ' + q.unit, q.id === (l?.productId || p.id))).join('')}</select><button type="button" class="small danger remove-line">移除</button></div><div class="line-grid">${field('數量', textInput('qty', l?.qty ?? 1, 'number', 'required min="1" step="1" max="1000000"'))}${field('銷售單價', money('price', l ? l.price : (p.prices[tier.value] ?? null)))}</div>`;
+    div.insertAdjacentHTML('beforeend','<div class="muted line-components" hidden></div>');
     $('#lines').append(div);
     // Explicitly preserve the selected product in new and historical lines.
     div.querySelector('.line-product').value = l?.productId || p.id;
     div.legacyCost = l?.cost ?? null;
+    // Old single lines may omit the field. Never silently apply today's recipe.
+    div.bundleSnapshot = l ? structuredClone(l.components||[]) : M.components(p);
+    const updateComponents=()=>{
+      const el=div.querySelector('.line-components');
+      el.hidden=!div.bundleSnapshot.length;
+      el.textContent='每組：'+componentText(x,div.bundleSnapshot);
+    };
+    updateComponents();
     div.dataset.snapshotName = l?.name || p.name;
     div.dataset.snapshotUnit = l?.unit || p.unit;
     div.querySelector('.line-product').onchange = () => {
       let product = find(x.products, div.querySelector('.line-product').value);
       div.querySelector('[name=price]').value = D(product.prices[tier.value] ?? null);
       div.legacyCost = null;
+      div.bundleSnapshot=M.components(product);updateComponents();
       div.dataset.snapshotName = product.name;
       div.dataset.snapshotUnit = product.unit;
       recalc();
@@ -1836,6 +1904,7 @@ function orderModal(id, customerId = '') {
         qty: q,
         price,
         cost: div.legacyCost,
+        ...(div.bundleSnapshot.length?{components:structuredClone(div.bundleSnapshot)}:{}),
       };
     });
     if (strict && !l.length) throw Error('至少新增一個商品');
@@ -1850,11 +1919,15 @@ function orderModal(id, customerId = '') {
         discount: M.cents(form.elements.discount.value),
         ...readShipping(),
       };
+      const warnings=M.shortages(x,o.lines,old?.lines||[]), warning=form.querySelector('#stock-warning');
+      warning.hidden=!warnings.length;
+      warning.textContent=warnings.length?'庫存不足：'+warnings.slice(0,8).map(r=>r.name+'（可用 '+r.available+'，需求 '+r.required+'）').join('、')+(warnings.length>8?' 等 '+warnings.length+' 項':'')+'。儲存前須確認。':'';
       let t = M.total(o),
         paid = M.received(o) + (old ? 0 : M.cents(form.elements.initialPaid.value));
       $('#order-total').innerHTML =
         `<span>訂單合計 ${F(t)}</span><span>已收 ${F(paid)} · 尚欠 ${F(t - paid)}</span>`;
     } catch {
+      form.querySelector('#stock-warning').hidden=true;
       $('#order-total').textContent = '請填寫所有銷售金額與數量';
     }
   }
@@ -1901,7 +1974,7 @@ function orderDetail(id) {
     '訂單詳細 · #' + E(o.id.slice(0, 8).toUpperCase()),
     `<div class="rowline"><div><strong>${E(o.customerName)}</strong><div class="muted">${E(o.date)} · ${E(o.tier)} · ${E(o.fulfillment)}</div></div>${stat(o)}</div>${table(
       ['商品', '數量', '成交單價', '小計'],
-      o.lines.map((l) => tr(td(E(l.name)), td(l.qty), td(F(l.price)), td(F(M.lineRevenue(l))))),
+      o.lines.map((l) => tr(td(E(l.name)+(l.components?.length?'<div class="muted line-components">每組：'+E(componentText(x,l.components))+'</div>':'')), td(l.qty), td(F(l.price)), td(F(M.lineRevenue(l))))),
     )}<div class="rowline"><span>折扣</span><strong>${F(o.discount)}</strong></div><div class="rowline"><span>運費方式</span><strong>${E(M.shippingLabel(o))}</strong></div><div class="rowline"><span>收取運費／運費支出</span><strong>${F(o.shipping)}／${F(M.shippingExpense(o))}</strong></div>${legacyShippingNote(o)}<div class="totals"><span>應收 ${F(M.total(o))}</span><span>已收 ${F(M.received(o))}</span><span>未收 ${F(M.balance(o))}</span></div><p class="muted">備註：${E(o.note || '—')}</p><h3>收款記錄</h3>${
       o.payments.length
         ? table(
@@ -1987,15 +2060,19 @@ function exportCSV(kind) {
     d = (n) => (n == null ? '' : n / 100);
   const rr = {
     catalog: [
-      ['SKU', '商品', '規格', ...x.tiers, '庫存管理', '總庫存', '已訂購數量', '在庫數量', '備註'],
+      ['SKU', '商品', '規格', ...x.tiers, '商品類型','組成（每組）','庫存管理', '總庫存', '已訂購數量', '單售用量','組合用量','在庫數量', '備註'],
       ...x.products.map((p) => [
         p.sku,
         p.name,
         p.unit,
         ...x.tiers.map((t) => d(p.prices[t])),
-        M.tracksStock(p) ? '需要' : '不需要',
+        M.isBundle(p)?'組合商品':'單一商品',
+        componentText(x,p.components),
+        M.isBundle(p)?'依成分':M.tracksStock(p) ? '需要' : '不需要',
         M.totalStock(x,p) ?? '',
         M.orderedQty(x,p),
+        M.isBundle(p)?'':M.directQty(x,p),
+        M.isBundle(p)?'':M.componentQty(x,p),
         M.stock(x, p) ?? '不限',
         p.note,
       ]),
@@ -2066,7 +2143,7 @@ function exportCSV(kind) {
       ]),
     ],
     lines: [
-      ['訂單ID', '日期', '客戶', '商品', '規格', '數量', '成交單價', '金額'],
+      ['訂單ID', '日期', '客戶', '商品', '規格', '數量', '成交單價', '金額','組成快照（每組）'],
       ...a.flatMap((o) =>
         o.lines.map((l) => [
           o.id,
@@ -2077,6 +2154,7 @@ function exportCSV(kind) {
           l.qty,
           d(l.price),
           d(M.lineRevenue(l)),
+          componentText(x,l.components),
         ]),
       ),
     ],
@@ -2304,6 +2382,9 @@ async function runAction(a, id) {
     case 'photo-view':
       photoViewer(id);
       break;
+    case 'bundle-detail':
+      bundleDetail(id);
+      break;
     case 'inventory-manage':
       inventoryModal(id);
       break;
@@ -2312,6 +2393,7 @@ async function runAction(a, id) {
       break;
     case 'product-delete':
       writable();
+      if (M.referencedAsComponent(x,id)) throw Error('此商品已被組合商品或歷史組合訂單使用，不可刪除');
       if (x.orders.some((o) => o.lines.some((l) => l.productId === id)))
         throw Error('此商品已有歷史訂單，不可刪除');
       if (confirm('刪除此商品？'))
@@ -2363,8 +2445,10 @@ async function runAction(a, id) {
       break;
     case 'order-reactivate':
       writable();
-      if (confirm('恢復已取消訂單，金額及品項將重新列入報表？'))
+      if (confirm('恢復已取消訂單，金額及品項將重新列入報表？')) {
+        confirmStock(x,find(x.orders,id).lines);
         await commit((s, w) => (find(w.orders, id).canceled = false));
+      }
       break;
     case 'fulfillment': {
       writable();

@@ -175,6 +175,7 @@ def endpoint(db, calls, auth):
                     "shippingCost",
                     "photoFrame",
                     '"inventory"',
+                    '"components"',
                     '"receipts"',
                     '"stock"',
                     '"image"',
@@ -331,7 +332,7 @@ def exercise(db, browser, url, out):
     expect(admin.locator("#content")).not_to_contain_text("成本")
     expect(admin.locator("#content")).not_to_contain_text("價差")
     shot("products", admin)
-    candy=admin.locator(".product").filter(has_text="古早味花生糖")
+    candy=admin.locator(".product").filter(has=admin.get_by_role("heading",name="古早味花生糖",exact=True))
     expect(candy.locator(".photo")).to_have_class("photo has-image photo-auto")
     candy.locator("[data-act=product-edit]").click()
     width(admin, 1370, 1550)
@@ -365,6 +366,47 @@ def exercise(db, browser, url, out):
     shot("inventory-overview",admin,".inventory-overview")
     nav("商品")
     shot("inventory-products",admin,".product-grid")
+
+    # Existing V2.5 gift boxes are ordinary products. Explicitly adopt their
+    # historical sale lines; the ledger stores per-order component snapshots.
+    before=call(db,"rb_open")["state"]["cycles"][0]
+    pids=[p["id"] for p in before["products"]]
+    historical=lambda pid: sum(l["qty"] for o in before["orders"] if not o["canceled"] for l in o["lines"] if l["productId"]==pid)
+    for j,indices in [(5,[0,1,2]),(6,[0,3,4])]:
+        gift=admin.locator(".product").filter(has=admin.get_by_role("heading",name=before["products"][j]["name"],exact=True))
+        gift.locator("[data-act=product-edit]").click()
+        admin.locator("[name=productKind]").select_option("bundle")
+        expect(admin.locator(".bundle-entry")).to_have_count(3)
+        assert admin.locator("[name=componentProduct]").evaluate_all("(es)=>es.map(e=>e.value)")==[pids[i] for i in indices]
+        expect(admin.locator("[name=applyHistory]")).to_be_checked()
+        if j==5:
+            width(admin,1370,1510)
+            shot("bundle-editor",admin,"#bundle-editor")
+        button(admin.locator("dialog"),"儲存").click()
+        expect(admin.locator("dialog")).not_to_be_visible()
+        curr=call(db,"rb_open")["state"]["cycles"][0]
+        parts=[{"productId":pids[i],"qty":1} for i in indices]
+        assert curr["products"][j]["components"]==parts and curr["products"][j]["stock"] is None
+        assert curr["products"][j]["inventory"]["receipts"][0]["qty"]==before["products"][j]["stock"]
+        assert all(l["components"]==parts for o in curr["orders"] for l in o["lines"] if l["productId"]==pids[j])
+        assert [sum(l["price"]*l["qty"] for l in o["lines"]) for o in curr["orders"]]==[sum(l["price"]*l["qty"] for l in o["lines"]) for o in before["orders"]]
+    expect(candy.locator(".photo-badge")).to_have_text("在庫："+str(700-historical(pids[0])-historical(pids[5])-historical(pids[6])))
+    gift.locator("[data-act=bundle-detail]").click()
+    shot("bundle-detail",admin,"dialog")
+    close(admin)
+    admin.locator("#product-filter").select_option("bundle")
+    expect(admin.locator("#result-count")).to_have_text("2 筆結果")
+    width(admin,960,1050)
+    shot("bundle-cards",admin,".product-grid")
+    admin.locator("#product-filter").select_option("all")
+    gift.locator("[data-act=product-edit]").click()
+    width(admin,390,1450)
+    expect(admin.locator("#bundle-editor")).to_be_visible()
+    assert admin.locator("#bundle-editor").evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
+    shot("bundle-mobile",admin,"#bundle-editor")
+    close(admin)
+    width(admin,1370,910)
+    print("PASS existing gift box conversion, two presets, historical snapshots, shared component stock, persisted PostgreSQL state and mobile composition editor.",flush=True)
 
     width(admin, 1370, 910)
     # Deterministically delay availability of the viewer image dimensions.

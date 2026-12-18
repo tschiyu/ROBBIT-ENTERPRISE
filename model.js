@@ -1,4 +1,4 @@
-export const VERSION = '2.5.0',
+export const VERSION = '2.6.0',
   SCHEMA = 1;
 export const uid = () => crypto.randomUUID();
 export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
@@ -103,12 +103,85 @@ export function inventory(c, p) {
       note:'舊版期初庫存（日期為週期起日，實際進貨日未知）'}] : [],
   };
 }
-export const tracksStock = (p) => p.inventory === undefined ? p.stock != null : p.inventory.enabled;
+export const tracksStock = (p) => !!p && (p.inventory === undefined ? p.stock != null : p.inventory.enabled);
 export const inventorySum = (r) => r.reduce((sum, entry) => sum + entry.qty, 0);
-export const totalStock = (c, p) => tracksStock(p) ? (p.inventory ? inventorySum(p.inventory.receipts) : p.stock) : null;
-export const orderedQty = (c, p) => activeOrders(c).flatMap((o) => o.lines)
-  .filter((l) => l.productId === p.id).reduce((a, l) => a + l.qty, 0);
-export const stock = (c, p) => tracksStock(p) ? totalStock(c,p) - orderedQty(c,p) : null;
+export const isBundle = (p) => Array.isArray(p.components) && p.components.length > 0;
+export const components = (p) => structuredClone(p.components || []);
+export const soldQty = (c,p) => activeOrders(c).flatMap(o=>o.lines)
+  .filter(l=>l.productId===p.id).reduce((a,l)=>a+l.qty,0);
+// Order snapshots, not the current recipe, determine physical stock demand.
+// A bundle line only consumes components, never an additional copy of itself.
+export function stockDemand(lines) {
+  const demand = new Map();
+  const add=(id,n)=>{
+    const sum=(demand.get(id)||0)+n;
+    check(Number.isSafeInteger(sum),'庫存需求超出範圍');
+    demand.set(id,sum);
+  };
+  for(const l of lines) {
+    if(l.components?.length) for(const r of l.components) add(r.productId,r.qty*l.qty);
+    else add(l.productId,l.qty);
+  }
+  return demand;
+}
+export const orderDemand = (c) => stockDemand(activeOrders(c).flatMap(o=>o.lines));
+export const totalStock = (c, p) => !isBundle(p) && tracksStock(p) ? (p.inventory ? inventorySum(p.inventory.receipts) : p.stock) : null;
+export const orderedQty = (c, p) => isBundle(p) ? soldQty(c,p) : (orderDemand(c).get(p.id)||0);
+export const directQty = (c,p) => activeOrders(c).flatMap(o=>o.lines)
+  .filter(l=>l.productId===p.id && !l.components?.length).reduce((a,l)=>a+l.qty,0);
+export const componentQty = (c,p) => isBundle(p)?0:orderedQty(c,p)-directQty(c,p);
+export const physicalStock = (c,p,demand=orderDemand(c)) => totalStock(c,p)===null?null:totalStock(c,p)-(demand.get(p.id)||0);
+export function bundleLimits(c,p,demand=orderDemand(c)) {
+  return (p.components||[]).map(r=>{
+    const child=c.products.find(q=>q.id===r.productId);
+    const available=physicalStock(c,child,demand);
+    return {...r,name:child.name,unit:child.unit,available,sets:available===null?null:Math.max(0,Math.floor(available/r.qty))};
+  });
+}
+export function stock(c,p) {
+  if(!isBundle(p)) return physicalStock(c,p);
+  const limits=bundleLimits(c,p).map(r=>r.sets).filter(v=>v!==null);
+  return limits.length?Math.min(...limits):null;
+}
+export const stockManaged = (c,p) => isBundle(p)?p.components.some(r=>tracksStock(c.products.find(q=>q.id===r.productId))):tracksStock(p);
+export function shortages(c,lines,previous=[]) {
+  const next=stockDemand(lines), prev=stockDemand(previous), current=orderDemand(c);
+  return [...next].flatMap(([id,q])=>{
+    const p=c.products.find(p=>p.id===id), available=physicalStock(c,p,current), before=prev.get(id)||0;
+    return available!==null && q>before && q>available+before
+      ? [{id,name:p.name,available:available+before,required:q}] : [];
+  });
+}
+export const referencedAsComponent = (c,id) => c.products.some(p=>p.components?.some(r=>r.productId===id))
+  || c.orders.some(o=>o.lines.some(l=>l.components?.some(r=>r.productId===id)));
+export const legacyBundleLines = (c,id) => c.orders.flatMap(o=>o.lines.filter(l=>l.productId===id&&!l.components?.length));
+export function applyBundleHistory(c,id,parts) {
+  for(const l of legacyBundleLines(c,id)) l.components=structuredClone(parts);
+}
+// Presets use unique SKU (or a unique exact catalog name) within this cycle.
+// They are only suggestions; never mutate existing data without saving.
+const presetRows={
+  'RB-006':{name:'雙味花生禮盒',items:[0,1,2]},
+  'RB-007':{name:'經典三味禮盒',items:[0,3,4]},
+};
+export function presetComponents(c,p) {
+  const spec=(Object.hasOwn(presetRows,p.sku)?presetRows[p.sku]:null)||Object.values(presetRows).find(r=>r.name===p.name);
+  if(!spec) return null;
+  const parts=spec.items.map(i=>{
+    const sku='RB-'+String(i+1).padStart(3,'0');
+    const bySku=c.products.filter(q=>q.sku===sku), byName=c.products.filter(q=>q.name===ref[i][0]);
+    const matches=bySku.length?bySku:byName;
+    return matches.length===1 && matches[0].id!==p.id && !isBundle(matches[0]) ? {productId:matches[0].id,qty:1}:null;
+  });
+  return parts.every(Boolean)&&new Set(parts.map(r=>r.productId)).size===parts.length?parts:null;
+}
+export function copyProducts(src) {
+  const ids=new Map(src.products.map(p=>[p.id,uid()]));
+  return src.products.map(p=>({
+    ...structuredClone(p),id:ids.get(p.id),...copyInventory(p),cost:null,pack:0,
+    ...(isBundle(p)?{components:p.components.map(r=>({...r,productId:ids.get(r.productId)}))}:{})
+  }));
+}
 // Keep schema-1 aggregate projection. Disabling tracking retains receipts.
 export function inventoryFields(enabled, receipts) {
   const result = {enabled, receipts:structuredClone(receipts)};
@@ -233,7 +306,14 @@ const validInventory = (v) => !!v && typeof v === 'object' && !Array.isArray(v) 
   typeof v.enabled === 'boolean' && records(v.receipts) && v.receipts.length <= 10000 &&
   v.receipts.every(r => date(r.date) && qty(r.qty) && r.qty > 0 && str(r.note)) &&
   inventorySum(v.receipts) <= 1000000;
-// Optional schema-1 product composition. Old photos use the original proportions.
+// Non-nested combinations use only same-cycle ordinary products, unique by ID.
+export function validComponents(c,id,parts,allowEmpty=false) {
+  return Array.isArray(parts) && parts.length <= 100 && (allowEmpty || parts.length>0) &&
+    parts.every(r=>r && nonempty(r.productId) && r.productId!==id && qty(r.qty) && r.qty>0 &&
+      c.products.some(p=>p.id===r.productId&&!isBundle(p))) &&
+    new Set(parts.map(r=>r.productId)).size===parts.length;
+}
+// Optional schema-1 photo framing. Old photos use the original proportions.
 export const defaultPhotoFrame = () => ({mode: 'auto', zoom: 100, x: 50, y: 50});
 export const validPhotoFrame = (f) =>
   !!f && typeof f === 'object' && !Array.isArray(f) &&
@@ -294,8 +374,10 @@ export function validate(s) {
           (p.stock === null || qty(p.stock)) &&
           (p.inventory === undefined || (validInventory(p.inventory) &&
             p.stock === (p.inventory.enabled ? inventorySum(p.inventory.receipts) : null))) &&
+          (p.components === undefined || (validComponents(c,p.id,p.components,true) &&
+            (!isBundle(p) || !tracksStock(p)))) &&
           str(p.note),
-        '產品',
+        '產品／組合成分', 
       );
     for (const u of c.customers)
       check(nonempty(u.name) && str(u.phone) && str(u.note) && c.tiers.includes(u.tier), '客戶');
@@ -330,6 +412,7 @@ export function validate(s) {
             l.qty > 0 &&
             amount(l.price) &&
             (l.cost == null || amount(l.cost)) &&
+            (l.components === undefined || validComponents(c,l.productId,l.components,true)) &&
             Number.isSafeInteger(l.qty * l.price),
           '訂單品項',
         );
@@ -360,6 +443,7 @@ export function validate(s) {
           str(e.note),
         '支出',
       );
+    orderDemand(c);
     const sum = summary(c);
     check(
       Object.values(sum).every((v) => v === null || Number.isSafeInteger(v)),

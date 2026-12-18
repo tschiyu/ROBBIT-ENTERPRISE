@@ -292,3 +292,73 @@ test('inventory receipts, legacy opening, cancellation, unlimited and cycle copy
   p.stock=701;
   assert.throws(()=>M.validate(s));
 });
+
+function bundleFixture(){
+  const {cycle:c,o,s}=fixture();
+  c.products=M.template(c);
+  const [candy,peanut,spicy,peas,beans,b1,b2]=c.products;
+  candy.stock=30;peanut.stock=12;spicy.stock=20;peas.stock=8;beans.stock=null;
+  b1.components=M.presetComponents(c,b1);b2.components=M.presetComponents(c,b2);
+  const row=(p,qty,parts=M.components(p))=>({productId:p.id,name:p.name,unit:p.unit,qty,price:p.prices['零售價'],cost:null,...(parts.length?{components:parts}:{})});
+  o.lines=[row(candy,3),row(b1,2),row(b2,4)];o.payments=[];o.discount=0;o.shipping=0;o.shippingCost=0;
+  return {c,o,s,candy,peanut,spicy,peas,beans,b1,b2,row};
+}
+test('shared component inventory from direct and multiple combinations; no double revenue',()=>{
+  const {c,o,s,candy,peanut,spicy,peas,beans,b1,b2}=bundleFixture();
+  assert.equal(M.stock(c,candy),21);
+  assert.equal(M.directQty(c,candy),3);assert.equal(M.componentQty(c,candy),6);
+  assert.equal(M.stock(c,peanut),10);assert.equal(M.stock(c,spicy),18);
+  assert.equal(M.stock(c,peas),4);assert.equal(M.stock(c,beans),null);
+  assert.equal(M.stock(c,b1),10);assert.equal(M.stock(c,b2),4);
+  assert.equal(M.totalStock(c,b1),null);assert.equal(M.orderedQty(c,b2),4);
+  assert.equal(M.summary(c).revenue,3*20000+2*59000+4*49000);
+  assert.equal(M.summary(c).units,9);assert.equal(M.productReport(c).length,3);
+  assert.equal(M.validate(s),s);
+  o.canceled=true;assert.equal(M.stock(c,candy),30);assert.equal(M.stock(c,b2),8);
+  o.canceled=false;assert.equal(M.stock(c,candy),21);
+});
+test('component quantity multiplier, combined shortages and edit credit; unlimited components do not limit',()=>{
+  const {c,o,candy,peanut,spicy,peas,beans,b1,b2,row}=bundleFixture();
+  b1.components[0].qty=2;
+  const lines=[row(candy,20),row(b1,2),row(b2,2)];
+  assert.deepEqual(M.shortages(c,lines).map(x=>[x.name,x.available,x.required]),[[candy.name,21,26]]);
+  assert.equal(M.shortages(c,lines,o.lines).length,0);
+  assert.equal(M.stock(c,b1),10);
+  candy.stock=0; assert.equal(M.stock(c,candy),-9);assert.equal(M.stock(c,b1),0);
+  for(const p of [candy,peanut,spicy,peas,beans]) p.stock=null;
+  assert.equal(M.stock(c,b1),null);assert.equal(M.stock(c,b2),null);
+});
+test('legacy gift orders opt-in, future composition edits do not change history, cancellation/restore',()=>{
+  const {c,o,s,candy,peanut,b1,row}=bundleFixture();
+  o.lines=[row(b1,5,[])];const total=M.total(o);
+  assert.equal(M.stock(c,candy),30);
+  assert.equal(M.legacyBundleLines(c,b1.id).length,1);
+  M.applyBundleHistory(c,b1.id,b1.components);
+  assert.equal(M.stock(c,candy),25);
+  assert.equal(M.total(o),total);
+  b1.components[0].qty=3;
+  M.applyBundleHistory(c,b1.id,b1.components); // cannot rewrite already captured recipes
+  assert.equal(o.lines[0].components[0].qty,1);assert.equal(M.stock(c,candy),25);
+  o.lines.push(row(b1,2));
+  assert.equal(M.stock(c,candy),19);assert.equal(M.stock(c,peanut),5);
+  o.canceled=true;assert.equal(M.stock(c,candy),30);
+  o.canceled=false;assert.equal(M.stock(c,candy),19);
+  assert.equal(M.validate(JSON.parse(JSON.stringify(s))).cycles[0].orders[0].lines[0].components[0].qty,1);
+});
+test('no self/duplicate/nested/dangling references and copy remaps component IDs',()=>{
+  const {c,o,s,candy,b1,b2}=bundleFixture();
+  const original=structuredClone(b1.components);
+  for(const bad of [[{productId:b1.id,qty:1}],[{productId:b2.id,qty:1}],[{productId:'invalid',qty:1}],[original[0],original[0]],[{...original[0],qty:0}]]) {
+    b1.components=bad;assert.throws(()=>M.validate(s),/組合/);
+  }
+  b1.components=original;
+  assert.equal(M.referencedAsComponent(c,candy.id),true);
+  const saved=o.lines[1].components;o.lines[1].components=[{productId:b2.id,qty:1}];
+  assert.throws(()=>M.validate(s),/訂單品項/);o.lines[1].components=saved;
+  const next=M.newCycle('next',c.start,c.end);next.products=M.copyProducts(c);
+  const copied=next.products[5];assert.notEqual(copied.id,b1.id);
+  assert.equal(copied.components[0].productId,next.products[0].id);
+  assert.equal(M.stock(next,next.products[0]),0);
+  assert.equal(M.stock(next,copied),0);
+  M.validate({schema:1,active:next.id,cycles:[next]});
+});

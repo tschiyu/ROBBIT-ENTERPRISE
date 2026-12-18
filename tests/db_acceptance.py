@@ -295,3 +295,14 @@ if __name__ == "__main__":
             assert call(db,"rb_open")==before and call(db,"rb_snapshot",dict(p_id=snapshot))==ledger
             assert call(db,"rb_presence",dict(p_session="00000000-0000-4000-8000-000000009000",p_online=True))["members"][0]["online"]
             print("PASS populated V2.4.x database -> V2.5.0: two immutable migrations, one new migration, identical book and snapshot.")
+
+    with database() as db:
+        ledger=sample()
+        assert not any(p.get("components") for p in ledger["cycles"][0]["products"])
+        assert call(db,"rb_open")["meta"]["revision"]==0
+        assert call(db,"rb_save",dict(p_data=ledger,p_rev=0,p_restore=False))["revision"]==1
+        snapshot=call(db,"rb_backup",dict(p_label="V2.5.0 original",p_rev=1))
+        before=call(db,"rb_open")
+        assert db(transaction(ADMIN)).count("Already applied:")==3
+        assert call(db,"rb_open")==before and call(db,"rb_snapshot",dict(p_id=snapshot))==ledger
+        print("PASS V2.5.0 -> V2.6.0: three immutable migrations, original book and snapshot unchanged until explicit conversion.")

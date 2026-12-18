@@ -1156,3 +1156,30 @@ button.inventory-manage {width:100%; margin-bottom:7px;}
 .presence-help {font-size:12px;margin:10px 0 0!important;}
 @media(max-width:600px){.inventory-entry{grid-template-columns:minmax(0,1fr) minmax(0,1fr);} .inventory-entry .inventory-note{grid-column:1/-1;} .inventory-entry .receipt-remove{grid-column:2;justify-self:end;}}
 @media(max-width:460px){.inventory-grid{grid-template-columns:1fr 1fr;} .inventory-item{padding:9px;} .inventory-title{display:block;} .inventory-item button{width:100%;} .inventory-sub{font-size:12px;} }
+
+/* Product combinations: explicit component quantities and shared availability. */
+.bundle-label { display:inline-block; align-self:flex-start; margin:3px 0; color:#245843; background:#e6efe3; border-radius:5px; padding:2px 7px; font-size:12px; font-weight:700; }
+.bundle-card { display:grid; gap:4px; margin:8px 0; padding:9px 10px; border:1px solid #dce5d9; border-radius:9px; background:#f4f7f1; overflow-wrap:anywhere; }
+.bundle-card .muted {font-size:12px;line-height:1.5;}
+.bundle-editor { display:grid;gap:10px; padding:14px; border:1px solid #dce5d9; background:#f4f7f1; border-radius:12px; }
+.bundle-editor[hidden],.line-components[hidden] { display:none!important; }
+.bundle-editor .panel-top { margin:0;gap:8px; }
+.bundle-editor h3 { margin:0; }
+.bundle-entry { display:grid; grid-template-columns:minmax(0,1fr) minmax(84px,.35fr) auto; align-items:end; gap:8px; margin-bottom:9px; }
+.bundle-entry select,.bundle-entry input { width:100%;min-width:0; }
+.bundle-entry label { min-width:0; }
+.bundle-history { display:flex; flex-direction:row; align-items:flex-start; gap:9px; padding:8px 10px; background:#fffdf5; border:1px solid #e4dfcf; border-radius:8px; }
+.bundle-history input { flex:0 0 auto; width:20px; height:20px; min-height:20px; margin:2px 0 0; accent-color:#275b46; }
+.bundle-history span { min-width:0; }
+.bundle-preview { padding:10px; background:#e6efe3; border-radius:9px; font-size:14px; }
+.bundle-preview-list { display:grid; gap:4px; margin-top:5px; font-size:13px; }
+.bundle-preview-list>div { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.line-components { margin-top:7px; font-size:13px; overflow-wrap:anywhere; }
+@media(max-width:460px) {
+  .bundle-editor { padding:10px; }
+  .bundle-entry { grid-template-columns:minmax(0,1fr) auto; }
+  .bundle-entry label:first-child { grid-column:1/-1; }
+  .bundle-entry button { min-height:42px; }
+}
+
+.stock-warning { margin-top:9px; overflow-wrap:anywhere; }
