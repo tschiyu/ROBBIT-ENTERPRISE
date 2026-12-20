@@ -1527,10 +1527,7 @@ function photoViewer(id) {
   if (img.complete && !img.naturalWidth) img.onerror();
   const observer = new ResizeObserver(() => form.isConnected ? layout() : observer.disconnect());
   observer.observe(stage);
-  document.addEventListener('change', (e) => {
-  if(e.target.id==='presence-interval' && cloud && page==='team') setPresenceInterval(e.target.value);
-});
-dialog.addEventListener('close', () => observer.disconnect(), {once:true});
+  dialog.addEventListener('close', () => observer.disconnect(), {once:true});
   stage.addEventListener('wheel', (e) => {
     e.preventDefault();
     const r = stage.getBoundingClientRect();
@@ -2648,6 +2645,12 @@ document.addEventListener('click', (e) => {
     .finally(() => {
       b.disabled = false;
     });
+});
+// The team panel may be rendered repeatedly. Register this once at app boot,
+// independent of any product/photo dialog.
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'presence-interval' && cloud && page === 'team')
+    setPresenceInterval(e.target.value);
 });
 dialog.addEventListener('close', () => {
   if (!dialog.open) dialog.replaceChildren();

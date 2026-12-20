@@ -213,6 +213,21 @@ def stored_credentials(page):
     })""")
 
 
+PRESENCE_PREF = "robbit.presence.refreshSeconds"
+
+
+def assert_presence_pref(page, seconds):
+    assert page.evaluate("(key) => localStorage.getItem(key)", PRESENCE_PREF) == str(seconds)
+
+
+def assert_only_presence_pref(page, seconds):
+    # No login token/tag, identity, PKCE verifier, or other residual state is permitted.
+    assert page.evaluate("Object.fromEntries(Object.entries(localStorage))") == {
+        PRESENCE_PREF: str(seconds)
+    }
+    assert page.evaluate("sessionStorage.length") == 0
+
+
 def exercise(db, browser, url, out):
     errors = []
     calls = []
@@ -712,17 +727,20 @@ def exercise(db, browser, url, out):
     button(admin,"更新名單").click()
     expect(admin.locator("#presence-panel")).to_contain_text("2 人在線")
     expect(admin.locator("#presence-panel")).to_contain_text(auth.mail)
-    # V2.7: each browser chooses its own roster interval; heartbeat remains independent.
+    # Each browser chooses its roster interval; heartbeat remains independent.
     interval = admin.locator("#presence-interval")
     expect(interval).to_have_value("30")
     interval.select_option("10")
     expect(interval).to_have_value("10")
+    assert_presence_pref(admin,10)
     expect(admin.locator("#presence-refresh")).to_be_enabled()
     confirmed = admin.locator("#presence-status-body .presence-help")
     expect(confirmed).to_contain_text("最近確認")
     old_stamp = confirmed.inner_text()
     expect(confirmed).not_to_have_text(old_stamp, timeout=16000)
     interval.select_option("60")
+    expect(interval).to_have_value("60")
+    assert_presence_pref(admin,60)
     expect(admin.locator("#presence-refresh")).to_be_enabled()
     with admin.expect_request(lambda req: req.url.endswith("/rpc/rb_presence")):
         button(admin, "立即更新").click()
@@ -741,7 +759,11 @@ def exercise(db, browser, url, out):
     assert not applicant.locator("[data-act=team-revoke]").count()
     expect(applicant.locator("#presence-panel")).to_contain_text("2 人在線")
     expect(applicant.locator("#presence-interval")).to_have_value("30")
+    # A newly approved manager has never opened the photo viewer.
     applicant.locator("#presence-interval").select_option("15")
+    expect(applicant.locator("#presence-interval")).to_have_value("15")
+    assert_presence_pref(applicant,15)
+    assert_presence_pref(admin,60)
     expect(applicant.locator("#presence-refresh")).to_be_enabled()
     assert applicant.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
     shot("presence-mobile",applicant,"#presence-panel")
@@ -756,16 +778,21 @@ def exercise(db, browser, url, out):
     passwords(applicant, changed, "#modal-form")
     expect(applicant.locator("#toast")).to_contain_text("密碼已更新")
     expect(applicant.locator(".sidebar")).to_be_visible()
+    assert_presence_pref(applicant,15)
     applicant.reload()
     expect(applicant.locator(".brand")).to_contain_text("共同管理者")
     button(applicant.locator(".sidebar"), "管理者").click()
     expect(applicant.locator("#presence-interval")).to_have_value("15")
+    assert_presence_pref(applicant,15)
     button(applicant.locator(".sidebar"), "登出").click()
     expect(applicant.locator("#login-form")).to_be_visible()
+    assert_only_presence_pref(applicant,15)
     sign_in(applicant, old)
     feedback(applicant, "密碼錯誤")
     sign_in(applicant, changed)
     expect(applicant.locator(".sidebar")).to_be_visible()
+    button(applicant.locator(".sidebar"), "管理者").click()
+    expect(applicant.locator("#presence-interval")).to_have_value("15")
     decide("停用")
     expect(admin.locator("[data-act=team-restore]")).to_be_visible()
     button(admin,"更新名單").click()
@@ -793,7 +820,8 @@ def exercise(db, browser, url, out):
     shot("reset", resetter, ".login-body")
     passwords(resetter, reset)
     feedback(resetter, "密碼已更新")
-    assert resetter.evaluate("localStorage.length+sessionStorage.length") == 0
+    assert_only_presence_pref(resetter,15)
+    assert stored_credentials(resetter) == 0
     resetter.goto(url + "?code=demo-reset")
     feedback(resetter, "連結已失效")
     sign_in(resetter, reset)
@@ -833,7 +861,7 @@ def exercise(db, browser, url, out):
     )
     expect(admin.locator("#login-form")).to_be_visible()
     assert "森野商行" not in admin.content()
-    assert admin.evaluate("localStorage.length+sessionStorage.length") == 0
+    assert_only_presence_pref(admin,60)
     assert not errors, errors
     print(
         "PASS Chromium + PostgreSQL: owner gate, demo, restore, sales, access code, refresh, revoke, conflict, logout, phone and desktop."
@@ -865,11 +893,20 @@ def restart_checks(pw, db, url):
         page.locator("#login-form button").click()
         expect(page.locator(".sidebar")).to_be_visible()
         assert stored_credentials(page) == 1
+        page.locator(".sidebar").get_by_role("button",name="管理者",exact=True).click()
+        expect(page.locator(".team-panel").first).to_be_visible()
+        expect(page.locator("#presence-interval")).to_have_value("30")
+        page.locator("#presence-interval").select_option("15")
+        assert_presence_pref(page,15)
+        expect(page.locator("#presence-refresh")).to_be_enabled()
         ctx.close()
         ctx, page = boot()
         expect(page.locator(".sidebar")).to_be_visible()
         assert auth.refreshes == 1
         assert page.locator("#login-form").count() == 0
+        page.locator(".sidebar").get_by_role("button",name="管理者",exact=True).click()
+        expect(page.locator("#presence-interval")).to_have_value("15")
+        assert_presence_pref(page,15)
         ctx.close()
         ctx, page = boot()
         expect(page.locator(".sidebar")).to_be_visible()
@@ -881,9 +918,10 @@ def restart_checks(pw, db, url):
         expect(page.locator("#login-form")).to_be_visible()
         assert auth.refreshes == 2
         assert "森野商行" not in page.content()
+        assert_only_presence_pref(page,15)
         ctx.close()
         print(
-            "PASS two Chromium process restarts, refresh rotation and explicit sign-out survive another restart."
+            "PASS Chromium process restarts preserve interval and login, refresh rotation, explicit sign-out and preference-only storage."
         )
 
 

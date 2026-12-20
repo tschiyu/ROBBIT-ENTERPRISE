@@ -222,3 +222,75 @@ test('V2.7 presence coalesces requests, recovers from failure and ignores pre-of
       verify(!presence,'logout clears roster');
     })()`,ctx);
 });
+
+test('V2.7.1 interval change is wired once at app startup, saves without opening photos, and restores on reload', async()=>{
+  // Execute actual top-level startup/event registrations, stopping only before
+  // the asynchronous account/book boot. No image viewer or product editor is opened.
+  const start = raw.indexOf('const $ =');
+  const end = raw.lastIndexOf("if (config || !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname))");
+  assert.ok(end > start);
+  const startup = raw.slice(start,end);
+  const saved = new Map();
+  const key = 'robbit.presence.refreshSeconds';
+  function boot() {
+    const handlers = new Map(), timers = new Map(), calls = [];
+    let timerId = 0;
+    const storage = {
+      getItem: k => saved.get(k) ?? null,
+      setItem: (k,v) => saved.set(k,v)
+    };
+    const status={setAttribute(){}}, button={};
+    const dialog={addEventListener(){}};
+    const ctx = context();
+    Object.assign(ctx,{
+      document:{
+        hidden:false,
+        querySelector:s=>({'#app':{},'#dialog':dialog,'#presence-status-body':status,'#presence-refresh':button}[s]||null),
+        addEventListener(type,handler) {
+          if(!handlers.has(type)) handlers.set(type,[]);
+          handlers.get(type).push(handler);
+        }
+      },
+      window:{addEventListener(){}}, navigator:{onLine:true},
+      localStorage:storage,
+      setInterval:(fn,ms)=>{timers.set(++timerId,{fn,ms});return timerId;},
+      clearInterval:id=>timers.delete(id),
+      request:async(name,args)=>{
+        calls.push({name,args});
+        return {asOf:new Date().toISOString(),members:[]};
+      }
+    });
+    vm.runInContext(startup,ctx);
+    assert.equal(handlers.get('change')?.length,1,'exactly one delegated change listener at app startup');
+    // Enter the team page, as a manager on a fresh browser with no other modal used.
+    vm.runInContext("cloud={role:'manager',rpc:request};presenceSession='fresh';page='team';schedulePresenceRefresh()",ctx);
+    return {ctx,handlers,timers,calls,status,button};
+  }
+  const first=boot();
+  const dispatch=(b,id,value)=>b.handlers.get('change').forEach(h=>h({target:{id,value}}));
+  assert.equal(vm.runInContext('presenceRefreshSeconds',first.ctx),30);
+  // Real UI change handler, not a direct call of the setter.
+  dispatch(first,'presence-interval','15');
+  await vm.runInContext('pollPresence(true)',first.ctx);
+  assert.equal(saved.get(key),'15');
+  assert.equal(vm.runInContext('presenceRefreshSeconds',first.ctx),15);
+  assert.match(vm.runInContext('presencePanel()',first.ctx),/<option value="15" selected>/);
+  assert.deepEqual([...first.timers.values()].map(t=>t.ms),[15000]);
+  assert.equal(first.calls.length,1);
+  dispatch(first,'unrelated','60');
+  dispatch(first,'presence-interval','999');
+  assert.equal(saved.get(key),'15');
+  vm.runInContext("page='home';schedulePresenceRefresh()",first.ctx);
+  dispatch(first,'presence-interval','10');
+  assert.equal(saved.get(key),'15');
+  assert.equal(first.timers.size,0);
+  // Re-evaluate all startup code with the same storage, like a new page.
+  const second=boot();
+  assert.equal(vm.runInContext('presenceRefreshSeconds',second.ctx),15);
+  assert.match(vm.runInContext('presencePanel()',second.ctx),/<option value="15" selected>/);
+  assert.deepEqual([...second.timers.values()].map(t=>t.ms),[15000]);
+  // A fresh app with no preference still uses the default.
+  saved.clear();
+  const third=boot();
+  assert.equal(vm.runInContext('presenceRefreshSeconds',third.ctx),30);
+});
