@@ -362,3 +362,50 @@ test('no self/duplicate/nested/dangling references and copy remaps component IDs
   assert.equal(M.stock(next,copied),0);
   M.validate({schema:1,active:next.id,cycles:[next]});
 });
+
+test('V2.6.1 regression: correct classic boxes without touching double boxes or money',()=>{
+  const {c,o,s,candy,peanut,spicy,peas,beans,b1,b2,row}=bundleFixture();
+  candy.stock=100; for(const p of [peanut,spicy,peas,beans]) p.stock=null;
+  o.lines=[row(candy,50),row(peanut,10),row(spicy,7),row(peas,4),row(beans,5),
+    row(b1,2),row(b2,8,M.components(b1))];
+  const canceled={...structuredClone(o),id:M.uid(),canceled:true,lines:[row(b2,2,M.components(b1))]};
+  c.orders.push(canceled);
+  const financial=JSON.stringify(M.summary(c));
+  const before=JSON.stringify(c);
+  assert.deepEqual([candy,peanut,spicy,peas,beans].map(p=>M.componentQty(c,p)),[10,10,10,0,0]);
+  const plan=M.bundleHistoryPreview(c,b2.id,b2.components,'all');
+  assert.equal(JSON.stringify(c),before);
+  assert.deepEqual(plan.changed,{orders:2,lines:2,active:8,canceled:2});
+  assert.deepEqual(plan.delta.map(r=>[r.name,r.old,r.next]),
+    [[peanut.name,20,12],[spicy.name,17,9],[peas.name,4,12],[beans.name,5,13]]);
+  assert.equal(M.bundleHistoryPreview(c,b2.id,b2.components,'future').changed.lines,0);
+  assert.equal(M.bundleHistoryPreview(c,b2.id,b2.components,'missing').changed.lines,0);
+  const unchanged=structuredClone(o.lines.slice(0,-1));
+  M.applyBundleHistory(c,b2.id,b2.components,'all');
+  assert.deepEqual(o.lines.slice(0,-1),unchanged);
+  assert.deepEqual([candy,peanut,spicy,peas,beans].map(p=>M.componentQty(c,p)),[10,2,2,8,8]);
+  assert.deepEqual([candy,peanut,spicy,peas,beans].map(p=>M.orderedQty(c,p)),[60,12,9,12,13]);
+  assert.equal(M.stock(c,candy),40);assert.equal(M.stock(c,b2),40);
+  assert.equal(JSON.stringify(M.summary(c)),financial);
+  assert.equal(M.applyBundleHistory(c,b2.id,b2.components,'all').lines,0);
+  assert.deepEqual(canceled.lines[0].components,b2.components);
+  canceled.canceled=false;assert.equal(M.stock(c,candy),38);assert.equal(M.componentQty(c,peas),10);
+  canceled.canceled=true;
+  M.validate(s);M.validate(JSON.parse(JSON.stringify(s)));
+});
+test('history correction modes, quantity changes, multiple lines and no cross-cycle scope',()=>{
+  const {c,o,s,candy,b1,b2,row}=bundleFixture();
+  o.lines=[row(b2,3,[]),row(b2,2,M.components(b1)),row(b2,4),row(b1,5)];
+  const other=structuredClone(c);other.id=M.uid();s.cycles.push(other);
+  const oldOther=JSON.stringify(other), oldB1=structuredClone(o.lines[3]);
+  const correct=M.components(b2);correct[0].qty=2;
+  assert.equal(M.applyBundleHistory(c,b2.id,correct,'future').lines,0);
+  assert.equal(M.applyBundleHistory(c,b2.id,correct,'missing').lines,1);
+  assert.equal(M.bundleHistory(c,b2.id,correct,'all').changed.orders,1);
+  assert.equal(M.applyBundleHistory(c,b2.id,correct,'all').lines,2);
+  assert.equal(M.applyBundleHistory(c,b2.id,[...correct].reverse(),'all').lines,0);
+  assert.deepEqual(o.lines[3],oldB1);assert.equal(JSON.stringify(other),oldOther);
+  assert.throws(()=>M.applyBundleHistory(c,b2.id,[{productId:b1.id,qty:1}],'all'),/組合/);
+  assert.throws(()=>M.applyBundleHistory(c,b2.id,correct,'invalid'),/範圍/);
+  assert.equal(M.stock(c,candy),7);
+});

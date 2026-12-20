@@ -1,519 +1,134 @@
-<!doctype html>
-<html lang="zh-Hant"><head><meta charset="UTF-8"><title>ROBBIT ENTERPRISE V2.6.0｜操作手冊</title>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>ROBBIT ENTERPRISE V2.7.0 使用者操作手冊</title>
 <style>
-@page{size:210mm 297mm;margin:0}*{box-sizing:border-box}
-:root{--pine:#194836;--ink:#19392d;--muted:#536b60;--tan:#ae5b2a;--line:#d7e0d9}
-body{margin:0;color:var(--ink);font-family:"Noto Sans CJK TC","Microsoft JhengHei",sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact;font-size:15.5px;line-height:1.62}
-section{position:relative;width:210mm;height:296.8mm;padding:44px 52px 42px;background:#fffefa;break-after:page}
-section:last-of-type{break-after:auto}header,footer{display:flex;align-items:center;justify-content:space-between;font:700 12px Arial,"Noto Sans CJK TC";color:#426350;letter-spacing:1px}
-header{padding-bottom:13px;border-bottom:1px solid var(--line);margin-bottom:24px}header b{font:700 16px Georgia,serif;letter-spacing:1px;color:#733d1c}
-footer{position:absolute;bottom:33px;left:52px;right:52px;border-top:1px solid var(--line);padding-top:12px;font-size:11px;color:#69796f}
-footer a{color:inherit;text-decoration:none}footer strong{color:var(--pine);font-size:14px}
-h1{font-size:32px;line-height:1.3;margin:0 0 9px;font-weight:700;letter-spacing:-.5px}
-h2{font-size:20px;line-height:1.4;margin:20px 0 8px}
-h3{font-size:16px;margin:15px 0 4px}
-h2:first-child,h3:first-child{margin-top:0}
-p{margin:5px 0 10px}.lead{font-size:16px;line-height:1.6;color:var(--muted);margin-bottom:21px}
-a{color:#245e49;text-underline-offset:3px}
-em{color:#995124;font-style:normal;font-weight:700}b,strong{font-weight:700}
-code,pre{font:14px/1.62 "DejaVu Sans Mono",monospace;overflow-wrap:anywhere;white-space:pre-wrap}
-code{font-size:13px;background:#edf0e8;padding:2px 4px;border-radius:4px}
-pre{background:#18392e;color:#fff6dc;border-radius:12px;padding:16px 20px;margin:12px 0 15px}
-pre .dim{color:#accbb8}pre b{color:#ffe1a5}
-img{display:block;max-width:100%}
-figure{margin:0 0 17px}figure img{width:100%;border:1px solid #d6ded5;border-radius:11px}figcaption{font-size:12px;color:#526e5c;margin-top:6px}
-ol{padding:0;margin:12px 0 6px;list-style:none;counter-reset:steps}
-li{counter-increment:steps;position:relative;padding-left:36px;margin:0 0 12px}
-li:before{content:counter(steps,decimal-leading-zero);font:700 12px/25px Arial;position:absolute;left:0;top:0;width:25px;text-align:center;color:#fff;background:#276049;border-radius:50%}
-aside{padding:13px 17px;border-left:4px solid #c78037;background:#fcf1dd;color:#643e1a;font-size:14px;margin-top:17px;line-height:1.65;border-radius:0 8px 8px 0}
-aside.ok{background:#e9f2e9;border-left-color:#418362;color:#234932}
-.split{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
-.split.wide{grid-template-columns:390px 1fr}.split.phone{grid-template-columns:273px 1fr;gap:30px}
-.split p,.split li{font-size:15px}.split h2{font-size:18px}
-.split figure{margin:0}
-table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px}th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#e6eee5;color:#27543e;font-weight:700}td:first-child{color:#1f4d39;font-weight:700;white-space:nowrap}
-.flow{display:flex;position:relative;align-items:stretch;margin:15px 0 22px;gap:22px}
-.flow div{background:#e7efe5;border-radius:10px;font-size:13.5px;line-height:1.65;position:relative;flex:1;padding:13px}
-.flow div+div:before{content:"›";position:absolute;left:-16px;top:calc(50% - 14px);font:25px Arial;color:#99743a}
-.flow b{display:block;font-size:16px;margin-bottom:3px}.flow div:last-child{background:#f7ebd8}
-hr{border:none;border-top:1px solid var(--line);margin:21px 0}
-.cover{background:#153f32;color:#fffdf5;padding:52px}
-.cover header{border-color:#56806e;color:#f5dbaf}.cover header b{color:#fff6e2}
-.cover h1{font-size:48px;letter-spacing:.035em;margin-bottom:12px}.cover p{color:#f2dfbc;font-size:18px}
-.cover-b{display:flex;justify-content:space-between;align-items:center;margin:34px 0 28px}.cover-b img{width:123px;height:123px;border-radius:50%;border:3px solid #f3d8aa}
-.cover-b span{display:block;font:bold 13px Arial;letter-spacing:2px;color:#eac18a;margin-bottom:12px}
-.cover .screen{width:100%;border:6px solid #f7e8d2;border-radius:14px}.cover footer,.cover footer strong{color:#e0e9df;border-color:#57786a}
-.toc{display:grid;grid-template-columns:1fr 1fr;column-gap:28px;margin-top:26px}
-.toc a{display:block;color:#fff6e1;text-decoration:none;border-bottom:1px solid #4e7465;padding:11px 0;font-size:15px}
-.toc span{font:700 13px Arial;display:inline-block;min-width:36px;color:#f7c97e}
-.tiny{font-size:13px;color:var(--muted)}
-.tag{display:inline-block;color:#1e5343;background:#ebf2e9;font-size:12px;padding:2px 7px;border-radius:5px;font-weight:700}
-.formula{font-weight:700;padding:12px 16px;border-radius:9px;background:#e8f0e6;color:#23553d;line-height:1.8}
-.checklist td:first-child{white-space:normal;width:130px}.checklist td{padding:13px 12px;font-size:15px}
-#p19 code{white-space:nowrap}#p19 .checklist td{padding:9px 12px}#p4 h2{margin:12px 0 6px}#p4 .flow{margin:12px 0}#p4 aside{margin-top:10px}#p11 main>figure img{max-width:100%;max-height:365px;object-fit:contain;background:#f5f6f0}#p16 main>figure{width:628px;margin:0 auto 14px}
-.cover .screen{width:74%;margin:0 auto}.toc a{padding:3px 0}.toc{margin-top:11px}
-#p21 td:first-child{white-space:normal;width:163px}
-#p23 h2,#p26 h2{margin-top:15px}
-#p23 .split h2{margin-top:0}#p23 main>figure{width:74%;margin:0 auto 12px}
-#p24 .split{margin-bottom:15px}
-#p28 figure{width:85%;margin:0 auto 9px}#p28 .lead{margin-bottom:10px}#p28 h2{margin:10px 0 5px}#p28 table{margin:6px 0}#p28 td,#p28 th{padding:6px 10px}#p28 aside{margin-top:8px;padding:10px 13px}#p28 p{margin:4px 0 7px}
-#p29 .lead,#p30 .lead{margin-bottom:12px}
-#p29 li{margin-bottom:8px}#p29 aside,#p30 aside{margin-top:9px}
-#p30 .split.phone{grid-template-columns:220px 1fr;gap:24px}
-#p30 td,#p30 th{padding:7px 10px}#p30 table{margin:8px 0}
-#p31 .lead,#p32 .lead{margin-bottom:12px}
-#p31 figure{margin:0 auto 8px}#p31 .split{gap:18px}#p31 .split figure{width:100%}#p31 .split li{font-size:14px;margin-bottom:8px}#p31 .split h2{margin:0 0 6px}#p31 .formula{padding:8px 12px}#p31 aside{margin-top:8px;padding:8px 13px;font-size:13px}
-#p32 .split.phone{grid-template-columns:245px 1fr;gap:20px}#p32 figure{margin-bottom:12px}#p32 table{margin:8px 0}#p32 td,#p32 th{padding:7px 10px}#p32 aside{margin-top:12px}
-#p9 .split.wide{grid-template-columns:355px 1fr;gap:20px}
-#p33 .lead,#p34 .lead{margin-bottom:12px}
-#p33 .split{grid-template-columns:1.12fr 1fr;gap:18px}#p33 .split li{margin-bottom:8px;font-size:14px}#p33 .split h2{margin:0 0 6px}
-#p33 table,#p34 table{margin:8px 0}#p33 td,#p33 th,#p34 td,#p34 th{padding:8px 10px}
-#p33 aside,#p34 aside{margin-top:9px;padding:10px 13px}
-#p34 .split{grid-template-columns:1fr 1fr;gap:18px}#p34 .split figure{margin:0}#p34 .formula{padding:10px 13px}
+body{font-family:sans-serif;font-size:12pt;color:#203f34;line-height:1.45;margin:0}
+h1{font-size:24pt;color:#174838;margin:0 0 8pt;line-height:1.22}
+h2{font-size:15pt;color:#174838;margin:12pt 0 5pt}
+p{margin:5pt 0 8pt}ol{padding-left:25pt;margin:7pt 0}li{margin:0 0 6pt}
+.lead{color:#49665b;font-size:12pt;margin-bottom:13pt}
+.path{background-color:#e1ede3;padding:9pt;font-weight:bold;color:#164a35;margin-bottom:10pt}
+.tip{background-color:#f6eddb;padding:10pt;color:#67431d;margin:10pt 0}
+.caption{color:#597064;font-size:10pt;text-align:left;margin:4pt 0 9pt}
+table{width:100%;border-collapse:collapse;font-size:11pt;margin:8pt 0}
+th{background-color:#e5efe6;color:#164a35;font-weight:bold}
+td,th{padding:6pt;border:1px solid #d5e2d9;text-align:left;vertical-align:top}
+.num{background-color:#19503e;color:#ffffff;padding:7pt;font-weight:bold}
+.figure{margin:3pt 0}
+@page{size:A4;margin:16mm}
+section{page-break-after:always}
 </style></head><body>
-<section class="cover" data-ch="USER MANUAL"><main>
-<div class="cover-b"><div><span>ROBBIT ENTERPRISE　 /　 V2.6.0</span><h1>營運管理操作手冊</h1><p>營運收支　／　商品組合　／　共同管理</p></div><img src="shot:logo"></div>
-<img class="screen" src="shot:dashboard">
-<div class="toc">
-<a href="#p2"><span>02</span>首次設定與上線</a><a href="#p4"><span>04</span>日後進版與 Actions</a>
-<a href="#p5"><span>05</span>管理者登入與舊資料</a><a href="#p7"><span>07</span>總覽、週期與商品</a>
-<a href="#p10"><span>10</span>開單、收款與出貨</a><a href="#p12"><span>12</span>客戶管理與分享</a>
-<a href="#p14"><span>14</span>客戶如何查帳</a><a href="#p16"><span>16</span>財務報表與備份</a>
-<a href="#p18"><span>18</span>手機安裝與本機版</a><a href="#p19"><span>19</span>排除問題與上線驗收</a>
-<a href="#p21"><span>21</span>開放註冊與寄信設定</a><a href="#p22"><span>22</span>申請共同管理者</a>
-<a href="#p23"><span>23</span>核准、拒絕與停用</a><a href="#p24"><span>24</span>忘記密碼與重設</a>
-<a href="#p25"><span>25</span>修改密碼與維持登入</a><a href="#p26"><span>26</span>整本保存至雲端或本機</a>
-<a href="#p27"><span>27</span>登記實際支出</a><a href="#p28"><span>28</span>訂單運費與收支</a><a href="#p29"><span>29</span>商品照片與構圖</a><a href="#p30"><span>30</span>大圖檢視及縮放</a>
-<a href="#p31"><span>31</span>庫存管理與分批進貨</a><a href="#p32"><span>32</span>管理者在線狀態</a>
-<a href="#p33"><span>33</span>建立組合商品</a><a href="#p34"><span>34</span>組合庫存與訂單</a>
-</div>
-</main></section>
-<section data-ch="首次設定　/　01"><main>
-<h1>保留舊帳本，確認雲端專案</h1>
-<p class="lead">初次部署先看第 2、3 頁。啟用共同管理者與寄信前，請確認第 21 頁的設定。日後進版從第 4 頁開始。</p>
-<div class="flow"><div><b>舊版裝置</b>分別匯出 JSON<br>保留原始檔案</div><div><b>Supabase</b>確認管理者帳號<br>取得四項部署資料</div><div><b>GitHub</b>透過 Actions 建表<br>發布 Pages 網站</div></div>
-<h2>先保留每台裝置的資料</h2>
-<ol><li>在原本使用的網址與瀏覽器開啟「備份 → 下載完整備份」。將 JSON 另存到有存取保護的資料夾，放在 Git 工作目錄之外。</li>
-<li>比對各裝置的週期、最近一筆訂單及待收餘額，選出完整的主檔。不同裝置的資料不會自動合併。關閉舊版分頁和主畫面 App。</li></ol>
-<h2>使用 ROBBIT 自己的 Supabase 專案</h2>
-<p>開啟 <a href="https://supabase.com/dashboard">Supabase Dashboard</a>，已有 ROBBIT 專案就沿用。新建時請妥善保存資料庫密碼。TravelBook 只作為部署流程參考，兩套系統應分開設定。</p>
-<table><tr><th>在 Supabase 找到</th><th>要取得的值</th></tr>
-<tr><td>Authentication → Users</td><td>選擇已確認 Email 的管理者，複製 User UID。若為新專案，用 Add user 建立並確認帳號。舊雲端快照綁定原 UID。</td></tr>
-<tr><td>Connect / Project URL</td><td>複製 <code>https://專案識別碼.supabase.co</code>，不含 API 路徑。確認 Data API 已啟用且包含 public schema。</td></tr>
-<tr><td>Settings → API Keys</td><td>只取以 <code>sb_publishable_</code> 開頭的公開金鑰。</td></tr>
-<tr><td>Connect → URI</td><td>選 Session pooler、連接埠 5432。填入資料庫密碼。密碼中的特殊字元要做 URL 編碼，例如 @ 寫成 %40。</td></tr></table>
-<aside>登入 App 用管理者的 Email 密碼。部署用資料庫密碼。兩者用途不同，請勿貼到聊天室、前端程式或 Git 紀錄。客戶不需要建立帳號。</aside>
-</main></section>
-<section data-ch="首次設定　/　02"><main>
-<h1>在 GitHub 設好四個欄位</h1>
-<p class="lead">進入 ROBBIT Repository 的 Settings，依下圖將公開設定與機密資料分開。</p>
-<div class="flow"><div><b>Settings</b>Secrets and variables</div><div><b>Actions</b>Repository 層級</div><div><b>Variables / Secrets</b>各建立兩筆資料</div></div>
-<table><tr><th>放置位置與名稱</th><th>應貼入的內容</th></tr>
-<tr><td><span class="tag">Variables</span><br>SUPABASE_URL</td><td>同一個 ROBBIT Project URL。使用 HTTPS。</td></tr>
-<tr><td><span class="tag">Variables</span><br>SUPABASE_PUBLISHABLE_KEY</td><td>Publishable key。預設會進入網頁。此欄不可使用 secret、service_role 或舊式 anon JWT。</td></tr>
-<tr><td><span class="tag">Secrets</span><br>SUPABASE_DB_URL</td><td>完整的 PostgreSQL 連線 URI。密碼只替換一次，貼入單行文字，尾端加上 TLS 參數。</td></tr>
-<tr><td><span class="tag">Secrets</span><br>ROBBIT_ADMIN_UID</td><td>已確認的管理者 UUID。首次部署會綁定此帳號，更換 UID 會停止部署，避免帳本轉移。</td></tr></table>
-<h2>連線字串示意</h2>
-<pre style="font-size:12px">postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@aws-0-REGION.pooler.
-supabase.com:5432/postgres?sslmode=require</pre>
-<p class="tiny">上圖為排版換行。請以 Connect 複製的實際主機、帳號與區域為準，貼入時不可有空白或換行。</p>
-<h2>選擇發布來源</h2>
-<ol><li>到 Settings → Pages → Build and deployment，將 Source 設為 <b>GitHub Actions</b>。確認 Actions 允許 GitHub 官方動作，且帳號可推送 main 與工作流程檔案。</li>
-<li>只讓可信任人員管理部署程式與 Secrets。無需手動開 SQL Editor 或將資料庫密碼存入電腦的專案資料夾。</li></ol>
-<aside class="ok">完成後，透過第 4 頁的工具發布。若認證、方案、用量或專案狀態有變化，仍需由帳號持有人處理。</aside>
-</main></section>
-<section data-ch="版本更新　/　WINDOWS"><main>
-<h1>只輸入路徑與一次 Y</h1>
-<p class="lead">適用於已有 main 與 origin 的 ROBBIT 工作目錄。新電腦先安裝 Git for Windows、Python 3.10 以上，並完成 GitHub 寫入驗證。</p>
-<ol><li>先下載最新帳本備份。將新版 ZIP 完整解壓到 Git 目錄外的新資料夾。雙擊解壓後的 <b>update.bat</b>。</li>
-<li>預設路徑正確就按 Enter，或貼入包含 .git 的工作目錄。確認畫面上的擁有者、儲存庫與 main 分支，再輸入 <b>Y</b> 並按 Enter。</li></ol>
-<pre><span class="dim">ROBBIT ENTERPRISE V2.6.0 - GitHub update</span>
-Git working directory
-[<b>D:\_GitHub_Owner_WorkSpace\_ROBBIT-ENTERPRISE_Github</b>]:
-<span class="dim">Origin: tschiyu/ROBBIT-ENTERPRISE
-Branch: main</span>
-Execute all steps? [y/N] <b>Y</b></pre>
-<p class="tiny">命令視窗示意。實際 Origin 由本機 Git 設定讀取。輸入其他答案會取消。</p>
-<h2>本機更新工具會做什麼</h2>
-<div class="flow"><div><b>檢查與同步</b>驗證 ZIP、版本與手冊<br>僅允許快轉 main</div><div><b>更新檔案</b>複製發行清單<br>移除已淘汰追蹤檔</div><div><b>提交與推送</b>一般 commit、push<br>核對遠端提交編號</div></div>
-<h2>如何判斷網站已更新</h2>
-<p>Push 成功後，開啟 Actions → ROBBIT Enterprise，確認同一個 commit 的下列三個工作都成功。已登入 GitHub CLI 的電腦會自動追蹤工作，其他 Windows 電腦會嘗試開啟 Actions 網頁。</p>
-<div class="flow"><div><b>Test and package</b>程式、資料庫、瀏覽器測試和完整 ZIP</div><div><b>Prepare Pages<br>and migrate</b>檢查公開檔案、套用新 SQL、驗證 API</div><div><b>Deploy Pages</b>開啟輸出的網址，確認顯示 V2.6.0</div></div>
-<aside>本版的測試環境指定為 Ubuntu 24.04。Push 成功後，仍要等 Deploy Pages 通過才算上線。若安裝 Chromium 失敗，請看第 19 頁。日常進版無須手動執行 SQL。</aside>
-</main></section>
-<section data-ch="管理者　/　登入"><main>
-<h1>登入正式帳本</h1>
-<p class="lead">從 Deploy Pages 成功後提供的 HTTPS 網址開啟。管理者使用 Email 與密碼，客戶則從各自收到的查帳連結進入。</p>
-<figure><img src="shot:login"><figcaption>圖 01　管理者入口。右上角「?」可直接開啟本手冊。</figcaption></figure>
-<ol><li>使用主管理者或已核准的共同管理者帳號。尚未申請請看第 22 頁，忘記密碼請看第 24 頁。</li>
-<li>有既有資料請先看第 6 頁。全新使用者可先按「體驗示範週期」熟悉介面，再按「移除示範」。雲端示範資料只保留在本次頁面。</li>
-<li>關閉後再開可自動登入。離開共用裝置前務必按「登出」。手機可從「更多 → 管理者 → 登出」操作，詳見第 25 頁。</li></ol>
-<aside>管理者權限能查看和修改所有正式週期。請勿將帳號或登入後的裝置交給客戶。帳本登入與儲存都需要網路。</aside>
-</main></section>
-<section data-ch="管理者　/　資料移轉"><main>
-<h1>把原有資料帶入正式帳本</h1>
-<p class="lead">第一次登入看到空白總覽，先檢查舊備份。新版沿用原備份格式，帳本與歷史快照分開存放。</p>
-<figure><img src="shot:onboarding"><figcaption>圖 02　尚未有正式帳本時，從右下方「前往備份管理」或左側「備份」進入。</figcaption></figure>
-<table><tr><th>你的資料位置</th><th>操作方式</th></tr>
-<tr><td>已匯出的 JSON</td><td>按「選擇 JSON 還原」，選擇主檔。核對檔名、週期數與替換提示，再確認。</td></tr>
-<tr><td>舊版使用的瀏覽器</td><td>若有「下載此裝置舊資料」，先下載再依上列還原。限相同網址來源與瀏覽器，保留原 IndexedDB 資料。</td></tr>
-<tr><td>原雲端快照</td><td>使用原 UID 登入。依備份時間與名稱找到對應項目，按「還原」。清單顯示最近 100 筆。</td></tr></table>
-<aside>請只選一份完整主檔。每次還原會替換所有正式週期、撤銷全部客戶分享，並保存還原前快照。完成後核對商品數、有效訂單、已收與未收總額。</aside>
-</main></section>
-<section data-ch="日常操作　/　總覽"><main>
-<h1>從待辦找到今天要處理的訂單</h1>
-<p class="lead">先看左上角的營運週期。所有數字都以目前選擇的週期為範圍，取消的訂單不計入。</p>
-<figure><img src="shot:dashboard"><figcaption>圖 03　示範帳本有 8 筆有效訂單。待收款 6 筆，待出貨 3 筆，兩種狀態可重疊。</figcaption></figure>
-<div class="split"><div><h2>收款與出貨</h2><p>按「待收款」可同時查看未收與部分收款的訂單。按「待出貨」只列出尚未出貨的有效訂單。兩個入口都會自動帶入篩選條件。</p></div><div><h2>商品與庫存</h2><p>「庫存追蹤」顯示管理庫存的單品與受成分庫存限制的組合，並可維護進貨或查組成。詳見第 31、34 頁。</p></div></div>
-<h2>核對營收與應收</h2>
-<div class="formula">NT$10,797 營收 − NT$5,948.50 已收 ＝ NT$4,848.50 應收</div>
-<p class="tiny">「每日銷售」以最近銷售日為終點，顯示最多 14 天。收款進度按金額計算。其他裝置操作後，按右上「重新整理」取得最新帳本。</p>
-</main></section>
-<section data-ch="日常操作　/　週期"><main>
-<h1>建立、複製及封存營運週期</h1>
-<p class="lead">每次預購活動建立一個週期，讓不同批次的訂單、收款、庫存與支出各自計算。</p>
-<figure style="width:620px;margin:0 auto 18px"><img src="shot:cycle"><figcaption>圖 04　按「+ 週期」。請把預設的起訖日期改成實際接單期間。</figcaption></figure>
-<ol><li>輸入週期名稱，設定開始日與結束日。訂單和支出日期必須在區間內。若已有資料，縮短日期可能因既有訂單超出範圍而被拒絕。</li>
-<li>第一次可選「年節限定參考商品」，帶入七項商品及參考售價。也可從空白開始，或複製指定正式週期的商品、照片與價格。</li>
-<li>按「儲存」後會切換到新週期。複製商品保留庫存管理設定與組合成分，自動重綁成分商品，進貨紀錄重設為空。客戶、訂單、收款、支出及分享均需依本期建立。</li></ol>
-<h2>結束活動時</h2>
-<p>「週期 → 封存」會關閉主要帳務編輯入口。可繼續檢視、匯出與管理分享。需要補登收款時，先按「重新開啟」。過了結束日不會自動封存。</p>
-<aside>封存後既有分享仍可使用到期。若要終止查帳，請另行撤銷。刪除週期前請先備份，系統會要求輸入完整名稱確認。</aside>
-</main></section>
-<section data-ch="日常操作　/　商品"><main>
-<h1>設定商品售價、類型及庫存</h1>
-<p class="lead">在「商品」搜尋名稱、規格或 SKU。按「新增商品」，或在商品卡按「編輯」。</p>
-<div class="split wide"><figure><img src="shot:product"><figcaption>圖 05　商品編輯畫面。可設定售價、庫存與照片。</figcaption></figure>
-<div><h2>品項與價格</h2><p>商品名稱必填。SKU 可留空，填寫時同一週期不可重複。規格可填 300g、1 組等。</p>
-<p>「價格類別」每行增加一個名稱。保留既有項目，最多 20 類。空白售價需在開單時補填。</p>
-<h2>進貨與其他支出</h2><p>商品卡保留所有類別售價。實際進貨、包裝等付款在「財務 → 新增支出」登記。既有訂單保留當時的成交價格。</p>
-<h2>庫存與照片</h2><p>選擇「單一商品」或「組合商品」。單品可選庫存管理；組合設定詳見第 33、34 頁。單品需追蹤時，儲存後按商品卡的「維護庫存」登記分批進貨；不管理顯示「在庫：不限」。超量預購仍須確認。詳見第 31 頁。</p>
-<p>可從相簿選照片，原檔不超過 30 MB，新照片最長邊不超過 1,200 px。預設依完整比例滿寬。圖解構圖與放大方式詳見第 29、30 頁。</p></div></div>
-<aside>商品已被歷史訂單使用時不能刪除。勿把進貨價與私人資訊填在客戶能看到的品名或規格。</aside>
-</main></section>
-<section data-ch="日常操作　/　開單"><main>
-<h1>建立訂單，選填第一筆收款</h1>
-<p class="lead">從總覽或「訂單」按「新增訂單」。若已開啟客戶明細，直接從明細新增可帶入該客戶。</p>
-<div class="split wide"><figure><img src="shot:create-order"><figcaption>圖 06　新訂單範例。建立時可一併登記今天收到的款項。</figcaption></figure>
-<div><ol><li><b>確認日期及客戶</b><br>選擇既有客戶，或「快速新增客戶」。同名客戶請核對聯絡方式或識別碼。</li>
-<li><b>核對價格類別</b><br>選擇既有客戶會帶入預設定價。切換價格類別時會更新品項的銷售單價。</li>
-<li><b>加入商品</b><br>每列選一個單品或組合商品，輸入正整數數量。可新增多列。組合品項會保留成交組成；單價可手動調整。</li>
-<li><b>區分兩種運費</b><br>客人自付運費加入應收且同額列支；免運只列實際支出。無運費則不必填寫。第 28 頁有範例。</li>
-<li><b>登記首款</b><br>尚未付款就填 0。若填入金額，收款日期為今天。要補登其他日期，先存訂單，再另行收款。</li>
-<li><b>檢查底部合計</b><br>整單折扣不能高於品項總額。已收不得超過訂單金額。按「儲存」完成。</li></ol></div></div>
-<aside class="ok">圖中每件 200 元，兩件共 400 元。首款 150 元，餘款 250 元。這筆試填示例未存入後續對帳範例。</aside>
-</main></section>
-<section data-ch="日常操作　/　收款與出貨"><main>
-<h1>查單、分次收款與出貨</h1>
-<p class="lead">「訂單」可組合搜尋字詞、付款狀態、出貨狀態及日期。清除篩選會回到全期清單。</p>
-<figure><img src="shot:orders"><figcaption>圖 07　上方摘要為整個週期。清單與「匯出篩選結果 CSV」則套用目前條件。</figcaption></figure>
-<div class="split wide"><figure><img src="shot:payment"><figcaption>圖 08　尚欠 1,040 元，本次只收 100 元。</figcaption></figure>
-<div><h2>登記收款</h2><p>按該列「收款」。金額預設為全部餘款，可改為部分金額，選日期與方式再按「登記收款」。可在週期結束後收款。</p>
-<h2>更新出貨狀態</h2><p>從「出貨」或「詳細 → 更改出貨狀態」選未出貨、已出貨或已交付。出貨狀態與收款進度各自管理。</p></div></div>
-<aside>收款登錯時，到「詳細 → 收款記錄 → 移除」再重登。此操作不會實際退款。取消訂單前須先處理已收款。取消後不計營收、該單運費，並回補在庫數量，客戶也看不到該單。若運費已支付且無法取回，請另登支出。</aside>
-</main></section>
-<section data-ch="客戶管理　/　核對收件人"><main>
-<h1>核對客戶與本期帳款</h1>
-<p class="lead">桌機按「客戶」，手機按「更多 → 客戶」。預設依未收金額排列，方便先處理待收款較多的客戶。</p>
-<figure><img src="shot:customers"><figcaption>圖 09　畫面中的名稱、價格與交易均為示範。森野商行本期兩筆訂單，已收 3,030 元，未收 940 元。</figcaption></figure>
-<ol><li><b>新增或查找。</b> 按「新增客戶」填寫姓名或廠商、電話或 LINE、預設價格及內部備註。可用姓名或電話搜尋。同名時請看姓名下方的識別碼。</li>
-<li><b>明細。</b> 核對訂單編號、日期、有效金額及款項。可從這裡新增訂單、查看訂單詳細或登記收款。已有歷史訂單的客戶不能刪除。</li>
-<li><b>分享。</b> 只在正式雲端週期提供。按「分享」查看即將開放的對帳範圍。若這位客戶沒有有效訂單，目前無法建立新分享。</li></ol>
-<aside>若在編輯訂單時更換客戶，該筆訂單及其歷次收款會改歸新客戶。請先檢查雙方的分享狀態。請勿直接把內部 CSV、完整備份或財務報表交給客戶。</aside>
-</main></section>
-<section data-ch="客戶管理　/　分享"><main>
-<h1>建立專屬連結與查閱碼</h1>
-<p class="lead">每份授權只涵蓋指定週期的一位客戶，包括有效期間內該客戶新增的訂單與還款。</p>
-<div class="split"><figure><img src="shot:issue"><figcaption>圖 10　先核對客戶識別、週期和訂單。</figcaption></figure>
-<figure><img src="shot:share"><figcaption>圖 11　連結與查閱碼分開複製。圖中僅為無效示意值。</figcaption></figure></div>
-<ol><li>選擇 1、7、30 或 90 天，預設 7 天。檢查每筆訂單是否屬於該客戶，再按「建立分享」。到期時間依臺灣時間顯示。</li>
-<li>按「複製連結」，用已核對身分的聯絡方式傳給客戶。另按「複製查閱碼」，透過另一個管道交付。無法自動複製時，可長按選取文字複製。</li>
-<li>關閉視窗後無法找回原碼。遺失時按「已分享 → 重新發行」。每個客戶在同一週期僅有一組有效憑證，重發即停用舊組。</li></ol>
-<h2>發錯人或要停止分享</h2>
-<p>按「客戶 → 已分享 → 撤銷分享」，或到「備份 → 有效分享」按「撤銷」。變更客戶名稱或聯絡方式、移除該客戶、刪除週期或還原帳本，也會撤銷對應授權。</p>
-<aside>任何同時取得連結及查閱碼的人都能查看該份對帳單。撤銷會阻擋後續查詢，無法收回已看過、下載或截圖的內容。客戶頁會定期重新查詢。</aside>
-</main></section>
-<section data-ch="客戶查帳　/　開啟對帳單"><main>
-<h1>客戶如何開啟對帳單</h1>
-<p class="lead">請先向店家取得專屬連結及 16 碼查閱碼。無須安裝 App、建立帳號或輸入銀行資料。</p>
-<div class="split phone"><figure><img src="shot:gate"><figcaption>圖 12　手機上的專屬查帳入口。</figcaption></figure>
-<div><h2>開啟與輸入</h2>
-<ol><li>點選店家傳來的完整連結。確認畫面顯示「查詢我的訂單」，才輸入查閱碼。</li>
-<li>貼上 16 碼英數組合。可保留分隔用的連字號或空白，英文字母大小寫皆可。</li>
-<li>按「查看對帳單」。確認姓名、期間與訂單編號正確。若發現不符，立即鎖定並通知店家。</li></ol>
-<h2>查完後如何離開</h2><p>按「鎖定」清除畫面。若保留原頁面，下次可再次輸入查閱碼。閒置 10 分鐘也會鎖定。</p>
-<h2>重新開啟時</h2><p>開啟頁面後，網址列會移除專屬識別內容。若重新載入、另存書籤或離開後回來，請從店家原訊息的完整連結進入。</p></div></div>
-<aside>如果顯示「查閱碼不符或連結已失效」，請核對最新的一組連結與查閱碼。到期或已撤銷時，請店家重新發行。請勿將兩者轉傳給其他人。</aside>
-</main></section>
-<section data-ch="客戶查帳　/　還款紀錄"><main>
-<h1>看懂每筆訂單與剩餘金額</h1>
-<p class="lead">畫面頂端是本期合計。往下可逐筆查看成交品項、數量、折扣、運費、出貨狀態及還款日期。</p>
-<div class="split wide"><figure><img src="shot:statement"><figcaption>圖 13　客戶端完整對帳單。兩筆訂單分開列出。</figcaption></figure>
-<div><h2>第一筆已付清</h2><p>訂單金額 2,930 元，已付 2,930 元，未付 0 元。</p>
-<h2>第二筆部分付款</h2>
-<p>花生糖 2 件共 400 元，五香花生 3 件共 690 元。整單折扣 50 元，合計 1,040 元。</p>
-<p>店家已登記一筆 100 元轉帳，所以這筆還需要支付 940 元。</p>
-<div class="formula">本期合計　3,970 元<br>已付金額　3,030 元<br>尚需支付　　940 元</div>
-<h2>款項尚未顯示</h2><p>店家登記後，按「重新整理」取得最新資料。前景頁面通常每分鐘自動查詢一次。背景分頁可能延後。</p>
-<p>仍有差異時，請把訂單編號、付款日期與金額交給店家確認。此頁無法修改訂單或執行付款。</p></div></div>
-</main></section>
-<section data-ch="管理者　/　報表"><main>
-<h1>核對收入、支出與收支結餘</h1>
-<p class="lead">財務以所選週期為範圍。收支結餘以銷售收入及已登記支出計算，並另列已收與未收。</p>
-<figure><img src="shot:finance"><figcaption>圖 14　財務頁顯示銷售收入、總支出及收支結餘，並提供七種 CSV。</figcaption></figure>
-<div class="formula">銷售收入 ＝ 品項小計 − 整單折扣 ＋ 收取運費<br>總支出 ＝ 登記支出 ＋ 客人自付運費支出 ＋ 免運支出<br>收支結餘 ＝ 銷售收入 − 總支出<br>實收扣支出 ＝ 已收款 − 總支出</div>
-<h2>收款及報表</h2><p>應收帳款 ＝ 銷售收入 − 已收款。已有收入尚未收到款時，可同時核對結餘與實收金額。商品分析只彙總各品項銷售額，未分攤折扣與運費。</p>
-<p>可匯出收支表、商品銷售、客戶帳款、訂單、品項、收款與支出 CSV。商品頁另有商品資料 CSV。按「列印／PDF」可另存報表。支出登記詳見第 27 頁。</p>
-<aside>總支出為已登記的金額。尚未登記的付款不會自動扣除，請定期核對單據及銀行帳款。</aside>
-</main></section>
-<section data-ch="管理者　/　資料保護"><main>
-<h1>備份、還原與多裝置使用</h1>
-<p class="lead">日常編輯會寫入正式帳本。上方磁碟片可另存完整快照，詳見第 26 頁。進版或還原前請先匯出 JSON。</p>
-<figure><img src="shot:backup"><figcaption>圖 15　備份頁可看到帳本版本、更新時間、全部週期有效分享，以及最近的雲端快照。</figcaption></figure>
-<ol><li><b>下載完整備份。</b> 下載目前雲端的正式週期及商品照片，不含示範週期與客戶憑證。JSON 未加密，請保存於受保護的位置。</li>
-<li><b>建立雲端備份。</b> 輸入可辨識的名稱，例如「年節出貨前」。快照會保留當時的資料。需要回復時，先備份現況，再選正確快照按「還原」。</li>
-<li><b>切換裝置。</b> 先在原裝置完成儲存，再到另一台按「重新整理」。若送出時看到版本衝突，先記下輸入內容，關閉表單、重新整理、核對後重填。</li></ol>
-<aside>正式版沒有離線待送佇列。網路中斷時先確認雲端是否已收到最後一筆，尤其是收款。帳本整份傳輸，資料庫限制為 16 MiB，服務本身亦可能有額外限制。</aside>
-</main></section>
-<section data-ch="裝置　/　手機與本機"><main>
-<h1>手機捷徑與本機獨立版</h1>
-<p class="lead">日常營運建議使用正式 HTTPS 站。若只是想在電腦上試用操作，可以單獨啟動本機版。</p>
-<div class="split phone"><figure><img src="shot:mobile"><figcaption>圖 16　手機底部導覽與右上角操作手冊。</figcaption></figure>
-<div><h2>把正式版加到手機主畫面</h2>
-<p><b>iPhone / iPad</b>　以 Safari 開啟網站，從分享選單選「加入主畫面」。</p>
-<p><b>Android</b>　使用 Chrome 選單的「安裝應用程式」或「加入主畫面」。選項取決於裝置及瀏覽器。</p>
-<p>由底部切換總覽、商品、訂單、財務。「更多」可開啟客戶、週期及備份。雲端帳務和客戶查閱一律需要連線。</p>
-<h2>在 Windows 開啟本機版</h2>
-<p>解壓 ZIP 並雙擊 <b>start-local.bat</b>。保持命令視窗開啟，使用 <code>http://localhost:8080/</code>。啟動後若空白，請重新整理。</p>
-<p>本機版以 IndexedDB 自動儲存，可在初次快取完成後離線編輯。此模式沒有登入或外部分享，請只在自己的電腦操作。</p>
-<p>要移轉至雲端，先在本機下載 JSON，再依第 6 頁操作。雲端還原會全面替換原資料。</p></div></div>
-<aside>「重新整理」會抓取最新帳本。「備份 → 檢查 App 更新」會檢查網站程式。更新版本前先保存工作，再關閉所有分頁及主畫面 App 後重開。</aside>
-</main></section>
-<section data-ch="疑難排解　/　查找原因"><main>
-<h1>操作卡住時，從哪裡查起</h1>
-<p class="lead">保留錯誤訊息及提交編號，分享截圖前請遮住個人資料與金鑰。</p>
-<table class="checklist"><tr><th>發生狀況</th><th>建議處理方式</th></tr>
-<tr><td>更新工具一開始就停止</td><td>確認 ZIP 已完整解壓，且不在 Git 工作目錄裡。用 <code>git --version</code> 和 <code>py -3 --version</code> 檢查環境。選擇含 .git 的專案根目錄。</td></tr>
-<tr><td>工作目錄不乾淨或分支分歧</td><td>先用 <code>git status</code> 查看。保存自己的修改，核對 main 與 origin/main。請勿用強制推送或硬重設來排除警告。</td></tr>
-<tr><td>Push 成功但沒有部署</td><td>確認 Actions 已啟用、分支是 main、Pages 來源是 GitHub Actions。補齊設定後，選 ROBBIT Enterprise → Run workflow → main。</td></tr>
-<tr><td>Chromium 安裝失敗</td><td>若日誌顯示 ubuntu26.04-x64，依第 4 頁執行新版 update.bat。這一步尚未操作正式資料庫，無須更換金鑰。</td></tr>
-<tr><td>Prepare Pages and migrate 失敗</td><td>檢查四個欄位的位置、Project URL、密碼編碼、5432、已確認的 UID、Data API 與 Pages 來源。SQL 校驗不符時請找回原始 migration，不要改寫歷史。</td></tr>
-<tr><td>更新後仍見舊版</td><td>先核對 Actions 提交編號與 Deploy Pages 結果。關閉所有舊分頁與主畫面 App 後重開。未備份前請勿清除網站儲存資料。</td></tr>
-<tr><td>無法登入或資料為空</td><td>核對主管理者 UID 或共同管理者的審核狀態。帳號問題見第 21～25 頁。初次移轉見第 6 頁。</td></tr>
-<tr><td>無法建立分享</td><td>確認使用正式雲端版、已登入、非示範週期，且該客戶有有效訂單。先重新整理帳本，再核對本期客戶識別。</td></tr>
-<tr><td>金額與預期不同</td><td>核對成交單價、數量、折扣、收取運費、已取消狀態與歷次收款。不同週期分開統計。若逾時，先重新整理避免重複入帳。</td></tr></table>
-<aside class="ok">若部署部分成功，先看是哪一步停止。資料庫交易一旦提交，不會因後續 Pages 發布失敗自動還原。修正後重跑，同一份已套用 SQL 會跳過。</aside>
-</main></section>
-<section data-ch="上線驗收　/　管理者"><main>
-<h1>第一次分享前，先走一次完整流程</h1>
-<p class="lead">建議用兩個瀏覽器視窗，管理者使用原視窗，客戶使用無痕視窗。測試時請使用虛構名稱及金額。</p>
-<div class="flow"><div><b>管理者</b>建立兩位測試客戶<br>分別新增訂單</div><div><b>客戶 A</b>驗證對帳單<br>核對收款變化</div><div><b>管理者</b>撤銷與重新查詢<br>核對備份後再使用</div></div>
-<table class="checklist"><tr><th>檢查項目</th><th>預期結果</th></tr>
-<tr><td>01　版本</td><td>正式站登入後可見 V2.6.0。右上角「?」可開啟同版手冊。</td></tr>
-<tr><td>02　隔離</td><td>用獨立的正式測試週期建立 A 與 B。兩筆訂單使用不同商品和金額。只替 A 建立分享。勿用內建示範週期測試外部分享。</td></tr>
-<tr><td>03　權限</td><td>無痕視窗打開 A 連結。錯誤碼不顯示資料，正確碼只顯示 A 的有效訂單。沒有 B、內部支出、聯絡資料、內部備註與修改按鈕。</td></tr>
-<tr><td>04　收款</td><td>管理者為 A 登記部分收款。客戶按「重新整理」後，看見新增還款，未付金額等額下降。B 的款項維持不變。</td></tr>
-<tr><td>05　停用</td><td>管理者撤銷後，客戶重新整理會回到輸入頁，舊組合失效。若要再傳給同一人，須重新發行。</td></tr>
-<tr><td>06　收尾</td><td>清除測試前，確認是測試週期並備份。回到正式週期，核對帳務，確認所有分享對象無誤。</td></tr></table>
-<aside>本手冊使用測試帳號、虛構交易及隔離的 PostgreSQL 測試環境製作。手冊中的訂單、售價、支出與畫面日期均不代表店家的實際交易或正式站部署結果。</aside>
-</main></section>
-<section data-ch="帳號設定　 /　主管理者"><main>
-<h1>讓新成員收到驗證信</h1>
-<p class="lead">第一次啟用註冊與重設密碼時，由專案持有人確認下列設定。日後新增共同管理者，可直接在 App 審核，毋須修改 GitHub Secrets。</p>
-<div class="flow"><div><b>開放註冊</b>允許新帳號<br>要求驗證信箱</div><div><b>指定回站網址</b>使用部署結果中的<br>完整正式站網址</div><div><b>測試寄信</b>用獲授權的測試信箱<br>驗證註冊與重設連結</div></div>
-<h2>在 Supabase 的 Authentication 檢查</h2>
-<table><tr><th>設定位置</th><th>應確認的內容</th></tr>
-<tr><td>Sign In / Providers</td><td>啟用 Email、Allow new users to sign up 與 Confirm Email。關閉註冊或未要求信箱驗證時，App 會提示管理者調整。</td></tr>
-<tr><td>URL Configuration</td><td>將 Site URL 設為正式站根網址，並把同一網址加入 Redirect URLs。保留專案路徑與結尾的斜線。不要填 GitHub 原始碼頁或客戶查帳頁。</td></tr>
-<tr><td>SMTP Settings</td><td>要寄到專案團隊以外的信箱，請設定自訂 SMTP，使用寄信服務核准的寄件者、主機、連接埠及登入資料。寄信密碼只放在服務後台。</td></tr>
-<tr><td>Email Templates</td><td>註冊確認信與重設密碼信請保留預設驗證連結 <code>{{ .ConfirmationURL }}</code>。若自行更換範本，請實測連結能回到 App。</td></tr></table>
-<h2>如何取得正確的網址</h2>
-<p>GitHub → Actions → ROBBIT Enterprise → Deploy Pages，開啟結果中的網站。以該站的實際網址為準。下列為專案站範例，使用自訂網域時請改填正式網域。</p>
-<pre>https://tschiyu.github.io/ROBBIT-ENTERPRISE/</pre>
-<p>Actions 會讀取公開的 Auth 設定，對未開放註冊或未要求驗證的狀況發出警告。它無法確認 SMTP 是否送達。請用測試信箱走完第 22、24 頁的流程。</p>
-<aside>從既有雲端版升級時，保留原本的 ROBBIT_ADMIN_UID 與帳本。請勿把新成員的 UID 寫進此欄位，也不用為共同管理者建立另一個 Supabase 專案。</aside>
-</main></section>
-<section data-ch="共同管理　 /　申請人"><main>
-<h1>申請共同管理者</h1>
-<p class="lead">從正式網站的「管理者登入」下方選「申請共同管理者」。客戶查帳不需要註冊，請將專屬查帳連結與查閱碼分開提供給客戶。</p>
-<div class="split">
-<figure><img src="shot:register"><figcaption>圖 17　申請人填寫姓名、自用信箱與新密碼。</figcaption></figure>
-<div><h2>註冊與驗證</h2><ol>
-<li>填寫真實姓名與可收信的電子郵件。密碼至少 10 個字元，最多 72 個 UTF-8 位元組。重複輸入一次。</li>
-<li>按「註冊並寄送驗證信」。打開收件匣，點選最新一封信中的驗證連結。驗證完成後，即可列入待審核名單。</li>
-<li>通知現任管理者到 App 審核。核准後，用原註冊信箱與密碼登入即可使用共用帳本。</li>
-</ol><h2>收不到驗證信</h2>
-<p>先核對信箱與垃圾郵件，再選「重寄驗證信」。若仍未收到，請主管理者依第 21 頁檢查寄信服務與寄送頻率限制。</p></div>
-</div>
-<h2>登入時看見這些提示</h2>
-<table><tr><th>狀態</th><th>下一步</th></tr>
-<tr><td>尚未驗證</td><td>先完成信箱驗證。未驗證的申請不會出現在管理者的待審核名單。</td></tr>
-<tr><td>等待管理者審核</td><td>已完成信箱驗證。請管理者核對完整信箱並按「核准」。審核結果可在再次登入時確認。</td></tr>
-<tr><td>未通過或已停用</td><td>請聯絡主管理者重新確認身分。重寄驗證信、重設密碼均不會恢復權限。</td></tr></table>
-<aside>已註冊的帳號請直接登入或使用「忘記密碼」。同一信箱重複註冊無法取得額外權限。</aside>
-</main></section>
-<section data-ch="共同管理　 /　審核人"><main>
-<h1>核對完整信箱後再授權</h1>
-<p class="lead">電腦點左側「管理者」，手機點「更多 → 管理者」。按「更新名單」，確認申請人的姓名、完整信箱與申請時間。姓名由申請人自行填寫。</p>
-<figure><img src="shot:team"><figcaption>圖 18　待審核區列出已完成信箱驗證的申請。管理成員區列出目前的管理者。</figcaption></figure>
-<div class="split">
-<div><h2>核准或拒絕</h2>
-<p>透過電話或當面向當事人核對信箱。按「核准」，確認視窗中的資料和授權範圍，再按「確認核准」。不認識的申請可按「拒絕」並確認。</p>
-<p>若其他管理者已處理同一筆申請，請按「更新名單」查看結果。</p></div>
-<figure><img src="shot:approve"><figcaption>圖 19　再次確認對象與權限。</figcaption></figure>
-</div>
-<h2>停用與恢復</h2>
-<p>由主管理者在「管理成員」按「停用」並確認。伺服器將拒絕該帳號後續的帳本請求。要恢復已停用或未通過的人員，在「未通過與已停用」核對信箱，再按「恢復權限」並確認。</p>
-<aside>共同管理者可以看收入、支出及結餘、編輯及還原整本帳、建立客戶分享，也能審核其他新申請。停用不會收回已下載資料。若有需要，請另到「備份」撤銷既有客戶分享。</aside>
-</main></section>
-<section data-ch="密碼　 /　未登入"><main>
-<h1>忘記密碼時，用信件重設</h1>
-<p class="lead">請使用能接收註冊信件的信箱，在同一台裝置、同一個瀏覽器完成。若平常使用主畫面 App，可先在一般瀏覽器開啟正式網址，再從該瀏覽器開始申請。</p>
-<div class="split">
-<figure><img src="shot:forgot"><figcaption>圖 20　按「忘記密碼？」並輸入註冊信箱。</figcaption></figure>
-<figure><img src="shot:reset"><figcaption>圖 21　通過驗證後，核對信箱並填寫新密碼。</figcaption></figure></div>
-<ol>
-<li>在登入頁按「忘記密碼？」。輸入信箱並按「寄送重設連結」。為保護帳號資訊，畫面不會透露該信箱是否已註冊。</li>
-<li>開啟最新的重設信。若郵件 App 使用內建瀏覽器，改用當初申請的瀏覽器開啟該連結。請勿轉傳或將連結貼入聊天室。</li>
-<li>畫面出現「設定新密碼」後，核對帳號並輸入兩次新密碼，按「更新密碼」。完成後，使用新密碼登入。帳號原先的審核狀態保持不變。</li>
-</ol>
-<h2>連結失效怎麼辦</h2>
-<p>重新申請後，以最後一次申請為準。網站保留短期驗證資料最多一小時。郵件連結也受服務端的有效時間限制。進入重設頁後請在 10 分鐘內完成，離開頁面或逾時後請重辦。</p>
-<aside>若已登入且記得目前密碼，可直接依第 25 頁操作。店家管理者無法透過管理成員名單讀取或替其他人設定密碼。</aside>
-</main></section>
-<section data-ch="密碼與裝置　 /　已登入"><main>
-<h1>修改自己的密碼與維持登入</h1>
-<p class="lead">正式站會在這台裝置保留登入狀態。關閉分頁、重新整理或從最近使用的 App 滑掉後，再開啟同一個 App 或相同瀏覽器即可自動驗證。</p>
-<div class="split phone">
-<figure><img src="shot:team-mobile"><figcaption>圖 22　手機點「更多 → 管理者」。</figcaption></figure>
-<div><h2>修改自己的密碼</h2>
-<ol><li>在「我的帳號」確認信箱，按「修改密碼」。也可從「備份」進入。</li>
-<li>填入目前密碼，再輸入新密碼與確認新密碼。新舊密碼必須不同。</li>
-<li>按「更新密碼」。本機會以新密碼自動重新驗證。若重驗失敗，請使用新密碼登入。其他裝置可能須重新登入。</li></ol>
-<figure><img src="shot:change"><figcaption>圖 23　修改密碼前會重新驗證目前密碼。</figcaption></figure>
-</div></div>
-<h2>如何讓這台裝置停止自動登入</h2>
-<p>從「管理者」按「登出」。同一網站與瀏覽器設定檔的其他分頁也會登出。共用裝置離開前務必操作。手機主畫面 App 和瀏覽器可能使用獨立儲存空間，請分別確認。</p>
-<aside>網路暫時中斷可等候恢復或按「重新連線」。停用權限、服務端撤銷登入、清除網站資料或無痕視窗關閉後，會需要重新驗證。客戶頁仍維持閒置 10 分鐘鎖定。</aside>
-</main></section>
-<section data-ch="整本保存　 /　雲端與本機"><main>
-<h1>按上方的磁碟片圖示保存整本帳</h1>
-<p class="lead">電腦版的磁碟片圖示位於右上方設定鈕旁。手機版位於右上角「?」左側。日常表單仍須先按「儲存」。上方保存會處理所有已儲存的週期。</p>
-<h2>雲端版　／　保存至雲端</h2>
-<figure><img src="shot:save-top"><figcaption>圖 24　「重新整理」右側的磁碟片可直接建立快照。</figcaption></figure>
-<p>按一次即可保存所有正式週期，包括商品照片、價格、客戶、訂單、收款與支出。到「備份 → 雲端快照」找「整本保存」，以時間和帳本版本辨認。自訂名稱可用「建立雲端備份」。</p>
-<figure><img src="shot:snapshots"><figcaption>圖 25　最新快照排在最上方，清單顯示最近 100 筆。還原會取代目前帳本並撤銷所有客戶分享。</figcaption></figure>
-<h2>本機版　／　保存至本機</h2>
-<figure><img src="shot:local-save"><figcaption>圖 26　本機版同一個圖示會下載這個瀏覽器的完整 JSON。</figcaption></figure>
-<p>至瀏覽器「下載」確認檔案。要移轉裝置，請在目標裝置的「備份」按「選擇 JSON 還原」，先核對帳本再確認。若雲端版也需要本機檔，可按「備份 → 下載完整備份」。</p>
-<aside>雲端保存排除示範週期。兩種保存都不包含管理者帳號、密碼、登入憑證或客戶查閱碼。JSON 含商業資料，請勿放進公開儲存庫。若版本衝突，請先重新整理並核對資料。</aside>
-</main></section>
-
-<section data-ch="管理者　/　支出登記"><main>
-<h1>登記進貨與實際支出</h1>
-<p class="lead">選好營運週期，再到「財務 → 新增支出」。手機或電腦使用相同欄位。</p>
-<div class="split wide">
-<figure><img src="shot:expense"><figcaption>圖 27　輸入實際付款資料。圖中的 1,800 元為虛構示例。</figcaption></figure>
-<div><h2>登記一筆支出</h2>
-<ol><li>選日期和類別，例如商品進貨、出貨運費或包裝耗材。</li><li>填支出名稱及正數金額。需要時加備註，再按「儲存」。</li><li>在支出明細核對。手動登記項目可編輯或刪除；訂單運費可點「查看訂單」修改原單。</li></ol></div></div>
-<h2>核對支出，避免重複計入</h2>
-<div class="split"><figure><img src="shot:finance-mobile-metrics"><figcaption>圖 28　手機版會立即顯示收入、總支出與結餘。</figcaption></figure><div><p>若銷售收入 28,400 元，登記進貨 18,000 元，有效訂單兩種運費支出合計 400 元，總支出為 18,400 元，收支結餘為 10,000 元。</p><p>兩種訂單運費都會自動列支，勿另登同筆支出。取消後如已付款且無法取回，請另登支出。</p></div></div>
-<aside>既有帳本可直接沿用。系統不使用歷史商品單件成本或訂單成交成本計算損益。原始相容欄位仍保留。若先前有實際進貨支出尚未登記，核對憑證再新增，請勿將已登記的支出重複計入。</aside>
-</main></section>
-
-<section data-ch="管理者　/　訂單運費"><main>
-<h1>客人自付運費與免運</h1>
-<p class="lead">新增或編輯訂單時，選擇「運費方式」，只輸入一次金額。畫面即時預覽運費收入及支出，訂單合計也會同步更新。</p>
-<figure><img src="shot:shipping-buyer"><figcaption>圖 29　客人自付運費：收 60 元，收入與支出各增加 60 元。</figcaption></figure>
-<figure><img src="shot:shipping-free"><figcaption>圖 30　免運：不向客人收費，只計入 60 元實際支出。</figcaption></figure>
-<h2>以商品銷售額 400 元、無折扣為例</h2>
-<table><tr><th>運費方式</th><th>訂單應收／收入</th><th>運費支出</th><th>結餘*</th></tr>
-<tr><td>客人自付 60 元</td><td>460 元</td><td>60 元</td><td>400 元</td></tr>
-<tr><td>免運，賣方付 60 元</td><td>400 元</td><td>60 元</td><td>340 元</td></tr>
-<tr><td>無運費／自取</td><td>400 元</td><td>0 元</td><td>400 元</td></tr></table>
-<p class="tiny">* 未計其他支出；已收及應收仍以實際收款紀錄計算。</p>
-<h2>財務及舊訂單核對方式</h2>
-<p>兩種運費從有效訂單自動列支。舊單有收取運費時同額列支，否則依原實際運費列支。原始金額與收款不自動改寫；舊單兩欄不同時可在訂單詳細或編輯核對。修改運費後以新方式保存。</p>
-<aside>客戶只看到自己的應付運費與帳款。取消後若已支付且無法取回，另登實際支出。舊帳若重複手動登記，先備份核對再清理。</aside>
-</main></section>
-
-<section data-ch="管理者　/　商品照片"><main>
-<h1>商品照片自動滿寬與構圖</h1>
-<p class="lead">現有及新增的商品照片預設依原始長寬比顯示，填滿卡片寬度，完整保留畫面。卡片照片的高度會隨比例自動調整。</p>
-<figure style="width:70%;margin:0 auto 10px"><img src="shot:products"><figcaption>圖 31　橫式照片依自己的長寬比填滿卡片，照片右下角新增放大圖示。</figcaption></figure>
-<div class="split"><figure><img src="shot:photo-editor"><figcaption>圖 32　固定 4:3 滿版搭配 150% 縮放。預覽可核對裁切的構圖。</figcaption></figure>
-<div><h2>調整商品卡片照片</h2>
-<ol><li>在商品卡按「編輯」，找到商品照片區。可選原圖或上傳新照片。</li><li>圖片版型採「自動滿寬（完整比例）」；若希望固定框高，改選「固定 4:3 滿版（可裁切）」。</li><li>拖曳構圖縮放滑桿（100–300%），並以左右、上下位置調整焦點。</li><li>按「儲存」套用；若要恢復完整照片，按「恢復自動滿寬」再儲存。</li></ol></div></div>
-<aside>構圖只影響卡片呈現，不會裁掉已儲存照片。相同帳本的其他管理者重新整理後也可見新構圖。舊照片不重新壓縮，新上傳照片最大邊長為 1,200 px，仍會依大小自動壓縮。</aside>
-</main></section>
-
-<section data-ch="管理者　/　照片檢視"><main>
-<h1>點開照片，放大查看細節</h1>
-<p class="lead">在商品卡片點擊照片或右下角放大圖示。即使卡片使用固定比例或構圖縮放，大圖仍會在 100% 時呈現整張已儲存照片。</p>
-<div class="split phone"><figure><img src="shot:photo-mobile"><figcaption>圖 33　手機：放大至 125%，可雙指縮放與拖曳。</figcaption></figure><figure><img src="shot:photo-view"><figcaption>圖 34　電腦：100% 完整圖片、縮放控制及重設。</figcaption></figure></div>
-<h2>操作方式</h2>
-<table><tr><th>操作</th><th>手機與電腦</th></tr>
-<tr><td>放大／縮小</td><td>按 ＋／− 或使用滑桿，100–400%。手機可雙指縮放；電腦可在圖片上滾動滑鼠滾輪。載入中操作會在照片就緒後套用。</td></tr>
-<tr><td>移動查看</td><td>放大後拖曳圖片；電腦可聚焦圖片後使用方向鍵。</td></tr>
-<tr><td>恢復完整照片</td><td>按「完整圖片」，重設為 100%。按「關閉」回到商品卡片。</td></tr></table>
-<aside class="ok">檢視縮放不會儲存或更動商品構圖。若希望商品卡本身放大，請用前頁「編輯商品」操作。舊照片像素不足時，放大可能模糊；可重新上傳原本較高解析度的圖片。</aside>
-</main></section>
-
-<section data-ch="管理者　/　庫存管理"><main>
-<h1>分批進貨，自動更新在庫</h1>
-<p class="lead">先在新增／編輯「單一商品」選擇需要庫存管理並儲存。商品卡或總覽按「維護庫存」開始登記；不需管理的商品顯示「在庫：不限」。</p>
-<div class="split"><figure><img src="shot:inventory-edit"><figcaption>圖 35　維護庫存：逐筆登記日期及數量，保存前即時試算。</figcaption></figure>
-<div><h2>維護進貨紀錄</h2><ol><li>按「新增進貨」，填實際收貨日期、正整數數量及選填備註。</li><li>每次進貨新增一筆，也可直接修正舊紀錄或按「移除」。</li><li>確認總庫存與在庫，再按「儲存」。</li></ol></div></div>
-<div class="formula">總庫存＝500＋200＝700 件<br>單品在庫＝總庫存－單售數量－組合用量<br>例如有效訂單共用 120 件，在庫 580 件。</div>
-<figure style="width:75%;margin:8px auto 6px"><img src="shot:inventory-overview"><figcaption>圖 36　總覽「庫存追蹤」列出所有啟用庫存管理的商品，可直接維護。</figcaption></figure>
-<p>未收款及未出貨訂單也扣除（單售與組合共用庫存），取消回補、恢復再扣除。超量接單仍須確認，可能呈現負數。商品可篩選管理／不限／組合，並匯出商品及進貨 CSV。封存週期僅可查看。</p>
-<aside>舊總可供數量會保留為期初紀錄，日期暫用週期開始日，可修正。停用管理保留批次，複製新週期清空批次。進貨紀錄不自動產生財務支出，實際付款仍至財務頁登記。請所有管理者升至同版後再編輯。</aside>
-</main></section>
-
-<section data-ch="共同管理　/　在線狀態"><main>
-<h1>確認其他管理者是否在線</h1>
-<p class="lead">正式雲端站左側「管理者」，手機「更多 → 管理者」，查看「管理者在線狀態」。只有主管理者及已核准成員可以查看。</p>
-<figure><img src="shot:presence"><figcaption>圖 37　兩位管理者均在線時會顯示提醒；同一帳號多分頁只算一人。</figcaption></figure>
-<div class="split phone"><figure><img src="shot:presence-mobile"><figcaption>圖 38　手機也可查看在線人數、姓名及狀態。</figcaption></figure>
-<div><h2>如何判讀</h2><p>「在線」表示近期收到該帳號的連線訊號，不代表正在編輯。若有多人在線，請先協調操作，並在編輯前重新整理帳本。</p>
-<p>本機獨立版沒有雲端在線名單。網路或查詢失敗時，顯示狀態無法確認，不將所有人誤顯示離線。</p></div></div>
-<table><tr><th>情境</th><th>狀態更新</th></tr>
-<tr><td>正常使用</td><td>前景 App 約每 30 秒確認，開啟管理者頁也更新。</td></tr>
-<tr><td>關閉或斷線</td><td>90 秒未收到訊號即視為離線，背景頁籤可能被系統暫停。</td></tr>
-<tr><td>手動登出</td><td>嘗試立即移除該分頁的連線訊號；其他仍在線分頁不受影響。</td></tr></table>
-<aside>在線狀態僅供協調，並非編輯鎖。帳本仍由伺服器核對版本；遇到衝突不會自動合併。請先重新整理，核對現況後再提交。正常部署由 Actions 自動安裝在線功能，無須手動執行 SQL。</aside>
-</main></section>
-
-<section data-ch="管理者　/　商品組合"><main>
-<h1>將既有單品組成禮盒</h1>
-<p class="lead">手機和電腦都能由「商品 → 新增商品／編輯」，把商品類型改成「組合商品」。原商品的名稱、SKU、售價及照片仍可獨立維護。</p>
-<div class="split"><figure><img src="shot:bundle-editor"><figcaption>圖 39　雙味花生禮盒的組成編輯；選三件商品並設定每組用量。</figcaption></figure>
-<div><h2>建立與調整組成</h2><ol><li>選「組合商品」。已存在對應 SKU／名稱時，會帶入禮盒建議組成（可再按套用按鈕）。</li><li>按「加入商品」，從本期既有單一商品下拉選擇；輸入每組數量，必要時移除或修改成分。</li><li>確認預覽的可組合數與庫存，再按「儲存」。每組需要多件同一種商品時，直接提高該列數量。</li></ol>
-<p class="tiny">不可選自己、重複品項或另一個組合商品。單品若已被組合或歷史訂單引用，不可刪除或改成組合。</p></div></div>
-<h2>兩款禮盒建議設定</h2>
-<table><tr><th>商品</th><th>每組內容</th></tr><tr><td>雙味花生禮盒<br>RB-006</td><td>古早味花生糖 × 1、五香花生 × 1、麻辣花生 × 1</td></tr><tr><td>經典三味禮盒<br>RB-007</td><td>古早味花生糖 × 1、原味豌豆酥 × 1、養生黑豆 × 1</td></tr></table>
-<p>各組合仍使用自己的零售／批發／廠商價。若未找到唯一對應單品，可手動選擇。既有商品需自行編輯儲存，不會直接改寫你的正式商品。</p>
-<aside>第一次轉換若已有未設定組成的訂單，預設勾選同時套用。如果曾以手動調低成分進貨量反映禮盒銷售，請先核對實際進貨，避免重複扣除。核對後再儲存；不勾選只影響新訂單，之後也可再套用尚未設定的品項。原獨立進貨紀錄如有設定，需確認停用自身庫存，原紀錄保留。</aside>
-</main></section>
-
-<section data-ch="管理者　/　共用庫存與歷史訂單"><main>
-<h1>同一成分，共用庫存且不重複計價</h1>
-<p class="lead">商品卡或總覽會同步顯示可組合數量。點擊「查看組成」可核對每項成分的在庫及可供完整組數。以下為測試帳本的圖示。</p>
-<div class="split"><figure><img src="shot:bundle-cards"><figcaption>圖 40　組合商品篩選。卡片呈現原售價、組成、可組合數。</figcaption></figure><figure><img src="shot:bundle-detail"><figcaption>圖 41　組成詳情。受限制的成分決定最多組數。</figcaption></figure></div>
-<h2>共用成分的計算方式</h2>
-<div class="formula">花生糖總進貨 700 件<br>單售 20 件 ＋ 雙味禮盒 10 組 × 1 ＋ 經典禮盒 5 組 × 1 ＝ 用量 35 件<br>目前花生糖在庫 ＝ 700 − 35 ＝ 665 件</div>
-<p>若一組需 2 件而在庫 9 件，只能組 4 組。取所有追蹤成分可供組數的最小值；全部未追蹤則不限。不同組合共用同批庫存，可組合量不能直接相加。</p>
-<table><tr><th>訂單操作</th><th>庫存變化</th></tr><tr><td>新增／改數量</td><td>採該品項組成快照 × 組數；新加入的品項採當前組成。合併單售及組合需求超量會提醒並確認。</td></tr><tr><td>取消／恢復</td><td>按原快照回補／重新扣除；未付款或未出貨也列入有效訂單。</td></tr><tr><td>更改商品組成</td><td>只影響新加入的品項；既有快照仍保留，不會更改歷史收入、成交價或付款。</td></tr></table>
-<aside>財務與客戶對帳只列原銷售品項，不為成分重複計價。分批進貨、CSV、JSON、雲端快照及週期複製支援組成；新週期重新綁定成分，清空交易與進貨。所有管理者需先更新同版。</aside>
-</main></section>
-
-<script>
-const pages=[...document.querySelectorAll('section')];
-pages.forEach((p,i)=>{
- const num=String(i+1).padStart(2,'0');
- p.id='p'+(i+1);
- p.insertAdjacentHTML('afterbegin',`<header><b>ROBBIT ENTERPRISE</b><span>${p.dataset.ch}</span></header>`);
- p.insertAdjacentHTML('beforeend',`<footer><a href="#p1">ROBBIT　 /　 V2.6.0　　返回目錄</a><strong>${num}　 /　 ${pages.length}</strong></footer>`);
-});
-</script>
+<section data-ch="開始使用"><h1>營運管理操作手冊</h1>
+<p class="lead">ROBBIT ENTERPRISE V2.7.0　｜　管理者及客戶</p>
+<div class="figure"><img src="shot:dashboard" style="width:465pt"></div>
+<p class="caption">營運總覽：從此處進入訂單、庫存、收款與商品管理。</p>
+<table width="100%"><tr><th>日常營運</th><th>帳務及帳號</th></tr>
+<tr><td>02　登入與導覽<br>03　營運週期<br>04　商品與照片<br>05　庫存與進貨<br>06　建立組合商品<br><b>07　修正既有訂單組成</b><br>08　核對組合庫存</td>
+<td>09　建立／修改訂單<br>10　收款、出貨與取消<br>11　運費與支出<br>12　客戶與分享<br>13　客戶查帳<br>14　財務與匯出<br>15　保存、備份與還原</td></tr>
+<tr><td>16　手機及本機使用<br>17　共同管理者</td><td>18　密碼與維持登入<br><b>19　管理者在線狀態</b><br>20　常見問題</td></tr></table>
+<p class="tip">本手冊只說明 App 操作，不包含系統安裝與技術設定。畫面使用測試資料；未改動的介面沿用前版示例，新功能用操作圖解說明。</p>
+</section>
+<section data-ch="開始使用"><h1>登入與導覽</h1><p class="lead">完成登入後，在同一帳本中管理商品、訂單、客戶與收支。</p>
+<div class="figure"><img src="shot:login" style="width:465pt"></div><p class="caption">管理者登入畫面</p>
+<ol><li>開啟店家的 App 網址，輸入主管理者或已核准成員的信箱及密碼。</li><li>選擇目前營運週期。上方磁碟片可保存整本帳；「?」可直接開啟本手冊。</li><li>電腦用左側選單；手機用底部選單，「更多」包含客戶、週期、備份及管理者。</li></ol>
+<p class="tip">若尚無資料，可體驗示範週期。示範資料與正式資料分開，不會對外分享。離開共用裝置請手動登出。</p></section>
+<section data-ch="日常營運"><h1>建立與切換營運週期</h1><p class="path">總覽 → ＋ 週期　或　更多 → 週期</p>
+<div class="figure"><img src="shot:cycle" style="width:420pt"></div><p class="caption">設定活動名稱、起訖日期及商品來源。</p>
+<ol><li>建立週期，例如「2027 年節限定」，設定開始及結束日期。</li><li>商品來源可為空白、年節參考商品或複製前一期商品與價格。</li><li>上方下拉可切換週期。每個週期的商品、庫存、客戶、訂單與報表各自管理。</li><li>完成活動後可封存；封存後僅能查看，要修改需先重新開啟。</li></ol>
+<p class="tip">複製商品會保留組成及價格，但不複製進貨、訂單與收款；組成會自動連到新週期的商品。</p></section>
+<section data-ch="日常營運"><h1>新增商品及調整照片</h1><p class="path">商品 → 新增商品／編輯</p>
+<div class="figure"><img src="shot:product" style="width:150pt"></div><p class="caption">商品編輯示例</p>
+<h2>商品資料</h2><p>輸入名稱、SKU、規格及各價格類別，價格可留空。既有商品可編輯。</p><h2>商品類型</h2><p>單一商品可選是否管理庫存；組合商品由成分計算（見第 6 頁）。</p><h2>照片</h2><p>可從相簿選擇照片，預設完整比例滿寬。亦可固定 4:3 滿版，調整縮放及位置後儲存。</p>
+<p class="tip">點商品照片可獨立放大至 400%，使用滑桿、滾輪或雙指縮放，拖曳查看細節；不會改寫卡片構圖。移除照片也會移除其構圖。</p></section>
+<section data-ch="日常營運"><h1>庫存管理與分批進貨</h1><p class="path">商品 → 編輯 → 庫存管理：需要 → 儲存 → 維護庫存</p>
+<div class="figure"><img src="shot:inventory-edit" style="width:390pt"></div><p class="caption">在維護庫存畫面登記每次實際進貨日期與數量。</p>
+<ol><li>按「加入進貨」，可分別填寫第一批 500 件及第二批 200 件。</li><li>修正錯誤進貨紀錄後儲存。總庫存為所有進貨加總。</li><li>在庫＝總庫存－單售用量－組合用量；未取消訂單不論付款、出貨狀態，都計入。</li></ol>
+<p class="tip">未管理庫存的商品顯示「不限」，仍會統計銷售與組合用量。進貨紀錄不會自動產生財務支出，請另外登記費用。</p></section>
+<section data-ch="組合商品"><h1>建立組合商品</h1><p class="path">商品 → 新增商品／編輯 → 商品類型：組合商品</p>
+<table width="100%"><tr><th>操作步驟</th><th>設定內容</th></tr>
+<tr><td>1　選商品類型</td><td>選擇「組合商品」</td></tr><tr><td>2　加入商品</td><td>選擇本期既有單一商品，填每組數量；同品項只需一列</td></tr><tr><td>3　快速套用</td><td>對應禮盒可按「套用…禮盒組成」，或手動選擇</td></tr><tr><td>4　確認與儲存</td><td>有既有訂單時選擇套用範圍，確認庫存預覽後儲存</td></tr></table>
+<h2>兩款禮盒的標準組成</h2>
+<table width="100%"><tr><th>雙味花生禮盒 RB-006</th><th>經典三味禮盒 RB-007</th></tr>
+<tr><td>古早味花生糖 × 1<br>五香花生 × 1<br>麻辣花生 × 1</td><td>古早味花生糖 × 1<br>原味豌豆酥 × 1<br>養生黑豆 × 1</td></tr></table>
+<div class="figure"><img src="shot:bundle-cards" style="width:250pt"></div><p class="caption">商品卡顯示組成與可組合數。</p>
+<p class="tip">組合有獨立售價，不另登記整盒庫存。不能包含自身或其他組合。被組合／歷史訂單引用的單品不能刪除。</p></section>
+<section data-ch="組合商品｜本版重點"><h1>修正既有訂單的組成</h1><p class="lead">商品組成填錯、或商品已改正但舊訂單仍扣到錯誤成分時，請使用這個功能。</p>
+<div class="path">商品 → 編輯禮盒 → 確認正確組成 → 套用至既有訂單</div>
+<h2>選擇套用範圍</h2><table width="100%"><tr><th>選項</th><th>適用時機</th></tr>
+<tr><td>僅新訂單<br>（保留既有組成）</td><td>日後更換配方時使用，已成交組成不變。既有組合預設此選項。</td></tr>
+<tr><td>僅未設定組成的既有訂單</td><td>首次轉成組合時預設選擇，補齊舊單中空白的組成；不覆寫已設定內容。</td></tr>
+<tr><td style="background-color:#d7eddb"><b>全部既有訂單<br>（含已設定組成）</b></td><td style="background-color:#d7eddb"><b>修正已填錯的訂單請選此項。</b>僅修正本期這款商品不一致的組成，原金額不變。</td></tr></table>
+<ol><li>確認三味禮盒是花生糖、豌豆酥、黑豆各 1，即使畫面已正確也可直接選「全部既有訂單」。</li><li>檢查預覽：相關訂單筆數、不同組數、此次修正數量、成分總用量及在庫的前後差異。</li><li>按「儲存」，確認套用提示。取消確認則商品、訂單都不會改動。</li><li>回商品頁重新核對並重新匯出商品 CSV；按上方磁碟片保存整本。</li></ol>
+<h2>修正預覽畫面（操作示意）</h2>
+<table width="100%"><tr><td style="background-color:#e5efe6"><b>套用範圍　▼</b><br>全部既有訂單（含已設定組成）</td></tr>
+<tr><td>此次將修正有效 8 組<br>五香花生總用量：20 → 12　　　麻辣花生：17 → 9<br>原味豌豆酥總用量：4 → 12　　養生黑豆：5 → 13</td></tr>
+<tr><td style="background-color:#e5efe6"><b>儲存　→　確認套用</b></td></tr></table>
+<p class="tip">修正前建議下載完整備份。已取消訂單的組成也會修正，但不扣庫存，直到恢復才扣。原成交數量、價格、折扣、收款、日期及出貨狀態保留。</p></section>
+<section data-ch="組合商品｜核對結果"><h1>核對組合用量與在庫</h1><p class="lead">虛構範例：雙味禮盒 2 組、三味禮盒 8 組；將三味舊單由錯誤成分重套正確組成。</p>
+<table width="100%"><tr><th>商品</th><th>單售</th><th>組合原值 → 新值</th><th>總用量</th></tr>
+<tr><td>花生糖</td><td>50</td><td>10 → 10</td><td>60</td></tr>
+<tr><td>五香花生</td><td>10</td><td>10 → 2</td><td>12</td></tr>
+<tr><td>麻辣花生</td><td>7</td><td>10 → 2</td><td>9</td></tr>
+<tr><td>原味豌豆酥</td><td>4</td><td>0 → 8</td><td>12</td></tr>
+<tr><td>養生黑豆</td><td>5</td><td>0 → 8</td><td>13</td></tr></table>
+<p class="path">花生糖在庫：100 − 60 ＝ 40 件</p>
+<div class="figure"><img src="shot:bundle-detail" style="width:290pt"></div><p class="caption">查看組成：各成分在庫與可供組數。</p>
+<p>可組合數為所有需管理庫存成分可供完整組數的最小值；全部不限則不限。不同禮盒共用庫存，不能將可組合數直接相加。</p>
+<p class="tip">重複套用相同組成不會重複扣庫存。若有庫存不足會先提醒。原已手動調低進貨量者仍應核對實際進貨。</p></section>
+<section data-ch="訂單管理"><h1>建立或修改銷售訂單</h1><p class="path">訂單 → 新增訂單　／　查看訂單 → 編輯訂單</p>
+<div class="figure"><img src="shot:create-order" style="width:175pt"></div><p class="caption">新增訂單表單</p><ol><li>填訂單日期、客戶、價格類別及出貨狀態。</li><li>加入商品，可同時選單品及組合。填數量與成交單價。</li><li>填整單折扣、運費方式。初次收款可選填。</li><li>確認應收總額及庫存提醒，按儲存。</li></ol><p>既有品項修改數量沿用原成交組成；新增品項用當前組成。若要批次更正組成，使用第 7 頁。</p>
+<p class="tip">訂單超量會提示，請核對後才確認。組合成分只影響庫存，不重複計入收入。</p></section>
+<section data-ch="訂單管理"><h1>收款、出貨及取消訂單</h1><p class="path">總覽 → 待收款／待出貨　或　訂單 → 查看訂單</p>
+<div class="figure"><img src="shot:orders" style="width:450pt"></div><p class="caption">訂單清單可按客戶、收款狀態、出貨狀態與日期篩選。</p>
+<div class="figure"><img src="shot:payment" style="width:290pt"></div><p class="caption">收款表單：日期、金額、方式與備註。</p>
+<ol><li>進入訂單詳情，按登記收款；可分多次收款，不超過未收金額。</li><li>更新出貨狀態（未出貨、已出貨、已交付）。</li><li>取消訂單前須先處理已收款。取消不列營收及庫存用量，恢復會重新計入。</li></ol></section>
+<section data-ch="帳務管理"><h1>訂單運費與實際支出</h1><p class="path">新增／編輯訂單 → 訂單運費　｜　財務 → 新增費用</p>
+<div class="figure"><img src="shot:shipping-buyer" style="width:440pt"></div>
+<div class="figure"><img src="shot:shipping-free" style="width:440pt"></div>
+<table width="100%"><tr><th>商品銷售 400、運費 60</th><th>收入</th><th>支出</th><th>結餘</th></tr><tr><td>客人自付</td><td>460</td><td>60</td><td>400</td></tr><tr><td>免運（賣方負擔）</td><td>400</td><td>60</td><td>340</td></tr><tr><td>無運費／自取</td><td>400</td><td>0</td><td>400</td></tr></table>
+<p>其他實際費用（進貨、包材、廣告等），從財務新增費用，填日期、分類、名稱、金額及備註。進貨數量不自動產生費用。</p><p class="tip">訂單已列入的實際運費不要再新增相同費用，以免重複計入支出。</p></section>
+<section data-ch="客戶管理"><h1>建立客戶與分享對帳單</h1><p class="path">更多 → 客戶 → 新增客戶／建立分享</p>
+<div class="figure"><img src="shot:customers" style="width:450pt"></div><p class="caption">核對各客戶已收、未收及訂單資料。</p>
+<div class="figure"><img src="shot:share" style="width:260pt"></div><p class="caption">分享連結與查閱碼（測試畫面中的資料不可使用）。</p>
+<ol><li>新增客戶並確認價格類別。選擇正確客戶的分享，確認有效期限。</li><li>建立後將專屬連結與查閱碼分開傳給客戶；原碼不會再次顯示。</li><li>連結誤傳或過期可撤銷或重新發行。客戶僅能唯讀本人訂單及還款。</li></ol></section>
+<section data-ch="客戶使用"><h1>客戶如何查詢訂單及還款</h1><p class="lead">只需要管理者傳送的專屬連結與查閱碼，不必申請帳號。</p>
+<div class="figure"><img src="shot:statement" style="width:220pt"></div><p class="caption">輸入查閱碼後，查看客戶本人對帳單。</p>
+<ol><li>點開連結，輸入查閱碼並確認。</li><li>查看應收、已付款、未付款、商品數量及出貨狀態，往下查閱歷次還款。</li><li>商家更新資料後，按重新整理。若畫面鎖定、連結失效或碼錯誤，請聯絡商家。</li></ol>
+<p class="tip">請勿轉傳查閱連結及查閱碼。客戶沒有編輯權限，也看不到其他客戶、成本、支出或庫存資料。</p></section>
+<section data-ch="帳務管理"><h1>財務報表及 CSV 匯出</h1><p class="path">財務 → 新增費用／列印・PDF／匯出報表</p>
+<div class="figure"><img src="shot:finance" style="width:460pt"></div><p class="caption">財務報表與本期收支明細。</p>
+<table width="100%"><tr><th>指標</th><th>說明</th></tr><tr><td>收入</td><td>有效訂單銷售額扣折扣，加收取運費</td></tr><tr><td>支出</td><td>訂單實際運費與另外登記的費用</td></tr><tr><td>收支結餘</td><td>收入 − 支出；與實收扣支出不同</td></tr><tr><td>未收帳款</td><td>有效訂單應收總額 − 已收金額</td></tr></table>
+<p>財務頁可匯出收支、商品銷售、客戶帳款、訂單、品項、收款及支出 CSV。商品頁的「匯出商品資料」包含組成、單售用量、組合用量及在庫。</p></section>
+<section data-ch="資料保存"><h1>保存、備份及還原</h1><p class="path">上方磁碟片　或　更多 → 備份</p>
+<div class="figure"><img src="shot:save-top" style="width:465pt"></div><p class="caption">右上方磁碟片與「?」。</p>
+<div class="figure"><img src="shot:snapshots" style="width:460pt"></div><p class="caption">雲端快照清單。</p>
+<ol><li>日常表單按儲存就會寫入帳本。雲端模式按磁碟片另存所有正式週期快照；本機模式下載完整 JSON。</li><li>建議定期從備份頁下載完整資料，留存於自己有權限的資料夾。</li><li>需要還原時選擇 JSON 或指定雲端快照，核對資料範圍及替換提示，再確認。雲端還原會撤銷現有客戶分享。</li></ol>
+<p class="tip">還原會替換整本帳，不是合併。多位管理者同時編輯時，遇版本衝突先重新整理並確認最新資料，避免重複收款或錯誤覆蓋。</p></section>
+<section data-ch="裝置使用"><h1>手機捷徑與本機模式</h1><div class="figure"><img src="shot:mobile" style="width:150pt"></div><p class="caption">手機底部導覽</p><h2>加入手機主畫面</h2><p>iPhone／iPad：Safari 分享選單 → 加入主畫面。</p><p>Android：Chrome 選單 → 安裝應用程式或加入主畫面。</p><h2>日常使用</h2><p>手機與電腦登入同一雲端帳本。按重新整理讀取最新資料。</p><h2>本機模式</h2><p>本機帳本獨立，保存至該瀏覽器，不會自動同步雲端；沒有管理者登入或客戶連結功能。請定期下載備份。</p>
+<p class="tip">檢查 App 更新：備份 → 檢查 App 更新。先完成儲存，再關閉所有舊分頁與主畫面 App 後重開。不要清除網站資料。</p></section>
+<section data-ch="共同管理"><h1>註冊、審核及管理者權限</h1><p class="path">登入畫面 → 申請共同管理者　｜　更多 → 管理者</p>
+<div class="figure"><img src="shot:register" style="width:175pt"></div><p class="caption">共同管理者申請</p><ol><li>申請人填姓名、Email 及新密碼（至少 10 字元）。</li><li>按註冊並寄送驗證信，到信箱點驗證連結。</li><li>現任管理者打開管理者頁，核對完整 Email，核准或拒絕申請。</li><li>核准後，申請人即可登入共同帳本。</li></ol>
+<div class="figure"><img src="shot:approve" style="width:300pt"></div><p class="caption">核對姓名與完整信箱後確認。</p>
+<p class="tip">已核准成員可管理整本帳、備份與客戶分享。主管理者可停用或恢復成員。若收不到驗證信，檢查信箱及垃圾郵件後重寄，仍無法收到請聯絡系統管理者。</p></section>
+<section data-ch="共同管理"><h1>密碼與維持登入</h1><div class="figure"><img src="shot:forgot" style="width:235pt"></div><p class="caption">忘記密碼</p><h2>重設及修改密碼</h2><p>登入畫面按「忘記密碼」，輸入信箱後由收到的重設信設定新密碼。</p><p>已登入者可從管理者或備份頁按「修改密碼」。</p><div class="figure"><img src="shot:change" style="width:275pt"></div><p class="caption">輸入目前密碼，設定並確認新密碼。</p><p class="tip">可信任裝置關閉再開通常會自動登入；共用裝置離開時請登出。</p></section>
+<section data-ch="共同管理"><h1>管理者在線狀態</h1><p class="path">手機：更多 → 管理者　｜　電腦：左側管理者</p>
+<p class="lead">查看有哪些管理者正在使用 App，並選擇在線名單更新速度。</p>
+<table width="100%"><tr><th colspan="2">管理者在線狀態</th></tr>
+<tr><td style="background-color:#f4f7f2"><b>自動更新間隔</b><br>30 秒（預設）　▼</td><td style="background-color:#e5efe6"><b>立即更新</b></td></tr>
+<tr><td colspan="2"><b>2 人在線</b><br>目前有多位管理者在線。修改前建議先協調並重新整理帳本。</td></tr>
+<tr><td>管理者 A（你）</td><td style="color:#235b46">● 在線</td></tr>
+<tr><td>管理者 B</td><td style="color:#235b46">● 在線</td></tr>
+<tr><td colspan="2" style="color:#597064">最近確認：2026/12/20 19:00:00</td></tr></table>
+<p class="caption">V2.7 操作圖解（示意資料）。實際名單顯示管理者姓名與 Email。</p>
+<ol><li>點「自動更新間隔」，選 <b>10、15、30 或 60 秒</b>。預設 30 秒；選擇後立即更新，並記住此瀏覽器的設定。</li><li>需要馬上確認時，按「立即更新」。等更新完成，查看最近確認時間。</li><li>離開管理者頁後停止定時更新名單；返回頁面時重新確認。其他管理者的更新間隔不受影響。</li></ol>
+<h2>如何判斷在線？</h2><p>前景 App 每 30 秒送出在線訊號；90 秒未收到訊號即視為離線。同帳號多分頁只計一人。直接關掉 App 或退到背景，離線顯示可能會延遲。</p>
+<p class="tip">「在線狀態暫未確認」不等於沒有人在線。先確認連線，再按立即更新。多人在線時先協調再修改；在線不是編輯鎖，更新名單不會重新整理帳本。</p></section>
+<section data-ch="常見問題"><h1>遇到問題，先這樣處理</h1><table width="100%"><tr><th>狀況</th><th>操作方式</th></tr>
+<tr><td>商品設定正確，但組合用量仍錯</td><td>商品編輯 → 套用範圍 → 全部既有訂單（含已設定組成）；確認預覽並儲存（第 7 頁）。重新匯出核對。</td></tr>
+<tr><td>在庫數量不符</td><td>核對進貨批次、單售與組合品項。取消訂單不計入；未收款、未出貨仍計入。確認目前營運週期。</td></tr>
+<tr><td>金額與預期不同</td><td>確認成交單價、折扣、運費、收款與取消狀態。進貨費用須另行登記。</td></tr>
+<tr><td>保存失敗或版本衝突</td><td>先保留輸入內容，確認網路，重新整理查看最新資料後再操作。不要強制覆蓋。</td></tr>
+<tr><td>無法登入／收不到信件</td><td>檢查信箱及垃圾郵件；重寄或使用忘記密碼。確認申請已獲核准。</td></tr>
+<tr><td>客戶無法查看</td><td>核對連結、碼、期限、有效訂單及授權狀態；必要時重新發行。</td></tr>
+<tr><td>在線狀態暫未確認</td><td>確認連線，進入管理者頁按立即更新；查看最近確認時間（第 19 頁）。</td></tr>
+<tr><td>畫面仍是舊版</td><td>備份 → 檢查 App 更新；完成保存後關閉所有分頁與捷徑、重新開啟。請勿清除帳本資料。</td></tr></table>
+<p class="tip">仍無法處理時，記下發生時間、目前週期、操作步驟及提示文字。提供截圖時遮住個人資料、密碼與查閱碼。</p></section>
 </body></html>

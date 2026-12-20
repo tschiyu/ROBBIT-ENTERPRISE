@@ -1,76 +1,54 @@
-"""Render the editable Traditional Chinese guide from the current acceptance test screenshots."""
-
-import os, sys, base64, re, subprocess, tempfile
+"""Build the user-facing PDF from editable HTML and sanitized acceptance examples.
+With no argument, capture screenshots in the isolated cloud acceptance fixture.
+With a screenshot directory, reuse verified examples for unchanged screens.
+"""
+import re,sys,subprocess,tempfile,html
 from pathlib import Path
-from playwright.sync_api import sync_playwright
 import fitz
 from release import ROOT, VERSION, guide_marker
 
-
 def main():
     with tempfile.TemporaryDirectory() as tmp:
-        shots = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(tmp) / "shots"
-        if len(sys.argv) == 1:
-            subprocess.run(
-                [sys.executable, str(ROOT / "tests/browser_cloud.py"), str(shots)], check=True, cwd=ROOT
-            )
-        source = (ROOT / "scripts/manual.html").read_text(encoding="utf-8")
-        if f"V{VERSION}" not in source:
-            raise ValueError("Review and update manual copy first.")
-
-        def data(m):
-            p = ROOT / "assets/logo.webp" if m[1] == "logo" else shots / (m[1] + ".png")
-            mime = "webp" if m[1] == "logo" else "png"
-            return (
-                'src="data:image/' + mime + ";base64," + base64.b64encode(p.read_bytes()).decode() + '"'
-            )
-
-        source = re.sub(r'src="shot:([a-z0-9-]+)"', data, source)
-        temp = Path(tmp) / "guide.html"
-        temp.write_text(source, encoding="utf8")
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch(
-                executable_path=os.environ.get("ROBBIT_CHROMIUM"), args=["--no-sandbox", "--disable-gpu"]
-            )
-            page = browser.new_page()
-            page.emulate_media(media="print")
-            page.goto(temp.as_uri())
-            page.evaluate("document.fonts.ready")
-            pages = page.evaluate("""()=>[...document.querySelectorAll('section')].map((p,i)=>({
-            title:p.querySelector('h1').innerText,
-            space:Math.round(p.getBoundingClientRect().bottom-p.querySelector('main').getBoundingClientRect().bottom-70),
-            overflow:[...p.querySelectorAll('main *')].filter(e=>e.clientWidth&&e.scrollWidth>e.clientWidth+2).map(e=>e.tagName),
-            broken:[...p.querySelectorAll('img')].some(im=>!im.complete||!im.naturalWidth)
-            }))""")
-            print("Page clearance:", [p["space"] for p in pages])
-            errors = [
-                (i + 1, p) for i, p in enumerate(pages) if p["space"] < 0 or p["overflow"] or p["broken"]
-            ]
-            if errors:
-                raise ValueError(errors)
-            raw = page.pdf(prefer_css_page_size=True, print_background=True, tagged=True)
-            browser.close()
-        with fitz.open(stream=raw, filetype="pdf") as pdf:
-            assert len(pdf) == len(pages) and "客戶" in pages[13]["title"]
-            pdf.set_toc([[1, p["title"].replace("\n", " "), i + 1] for i, p in enumerate(pages)])
-            pdf.set_metadata(
-                dict(
-                    title="ROBBIT ENTERPRISE V" + VERSION + "｜操作手冊",
-                    author="ROBBIT ENTERPRISE",
-                    subject="管理者與客戶對帳操作",
-                )
-            )
-            raw = pdf.tobytes(garbage=4, deflate=True)
-        # A PDF comment immediately before the startxref pointer preserves all object offsets.
-        marker = raw.rindex(b"startxref")
-        raw = raw[:marker] + guide_marker() + b"\n" + raw[marker:]
-        with fitz.open(stream=raw, filetype="pdf") as check:
-            assert not check.is_repaired and len(check) == len(pages)
-            for i, p in enumerate(check):
-                assert p.get_text().strip(), i
-        (ROOT / "UserManual.pdf").write_bytes(raw)
-        print("Rendered", len(pages), "pages,", len(raw), "bytes")
-
-
-if __name__ == "__main__":
-    main()
+        tmp=Path(tmp)
+        shots=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else tmp/'shots'
+        if len(sys.argv)==1:
+            subprocess.run([sys.executable,str(ROOT/'tests/browser_cloud.py'),str(shots)],check=True,cwd=ROOT)
+        source=(ROOT/'scripts/manual.html').read_text(encoding='utf8')
+        assert 'V'+VERSION in source
+        css=re.search(r'<style>(.*?)</style>',source,re.S).group(1)
+        sections=re.findall(r'<section data-ch="([^"]+)">(.*?)</section>',source,re.S)
+        titles=[]
+        raw_path=tmp/'guide.pdf'
+        writer=fitz.DocumentWriter(str(raw_path))
+        for i,(chapter,section) in enumerate(sections):
+            section=re.sub(r'src="shot:([a-z0-9-]+)"',lambda m:'src="'+m[1]+'.png"',section)
+            title=re.search(r'<h1>(.*?)</h1>',section,re.S).group(1)
+            titles.append(title)
+            intro='<p style="font-size:10pt;font-weight:bold;color:#44695a;margin:0 0 13pt">ROBBIT ENTERPRISE　｜　'+html.escape(chapter)+'</p>'
+            story=fitz.Story(html= intro+section,user_css=css,archive=fitz.Archive(str(shots)))
+            page=writer.begin_page(fitz.paper_rect('a4'))
+            more,filled=story.place(fitz.Rect(40,38,555,796))
+            if more:
+                writer.end_page();writer.close()
+                raise ValueError(f'Page {i+1} overflow: {title} {filled}')
+            story.draw(page);writer.end_page()
+            print(i+1,title,'clearance',round(796-filled[3]))
+        writer.close()
+        with fitz.open(raw_path) as pdf:
+            for i,page in enumerate(pdf):
+                page.draw_line((40,805),(555,805),color=(.82,.87,.83),width=.7)
+                page.insert_text((40,821),'ROBBIT ENTERPRISE  /  V'+VERSION,fontsize=9,color=(.25,.38,.31))
+                page.insert_text((515,821),f'{i+1:02d} / {len(pdf):02d}',fontsize=9,color=(.25,.38,.31))
+            pdf.set_toc([[1,t,i+1] for i,t in enumerate(titles)])
+            pdf.set_metadata(dict(title='ROBBIT ENTERPRISE V'+VERSION+' 使用者操作手冊',author='ROBBIT ENTERPRISE',subject='日常操作與客戶查帳'))
+            # Preserve original CJK font glyph mapping, avoid potentially unsafe CFF subsetting.
+            raw=pdf.tobytes(garbage=4,deflate=True)
+        marker=raw.rindex(b'startxref')
+        raw=raw[:marker]+guide_marker()+b'\n'+raw[marker:]
+        with fitz.open(stream=raw,filetype='pdf') as check:
+            assert not check.is_repaired and len(check)==len(sections)
+            assert all(p.get_text().strip() for p in check)
+            assert '全部既有訂單' in check[6].get_text()
+        (ROOT/'UserManual.pdf').write_bytes(raw)
+        print('Rendered',len(sections),'pages',len(raw),'bytes')
+if __name__=='__main__': main()

@@ -112,6 +112,8 @@ const linkFor = (cycleId, customerId) =>
 function signOut(message = '已登出。', good = false) {
   clearInterval(accessTimer);
   clearInterval(presenceTimer);
+  clearInterval(presenceRefreshTimer);
+  resetPresenceView();
   const departing = cloud;
   const departingSession = presenceSession;
   presenceSession = null;
@@ -146,7 +148,22 @@ function signOut(message = '已登出。', good = false) {
 }
 let resetClient = null,
   resetTimer,
-  accessTimer, presenceTimer, presenceSession = null, presence = null;
+  accessTimer, presenceTimer, presenceRefreshTimer, presenceSession = null, presence = null;
+const presenceIntervals = [10, 15, 30, 60];
+const presencePreferenceKey = 'robbit.presence.refreshSeconds';
+function readPresenceInterval() {
+  try {
+    const value = Number(localStorage.getItem(presencePreferenceKey));
+    if (presenceIntervals.includes(value)) return value;
+  } catch {}
+  return 30;
+}
+let presenceRefreshSeconds = readPresenceInterval(), presenceEpoch = 0, presenceViewRequest = null;
+function resetPresenceView() {
+  presenceEpoch++;
+  presenceViewRequest = null;
+  presence = null;
+}
 function endReset() {
   clearTimeout(resetTimer);
   const old = resetClient;
@@ -307,11 +324,12 @@ async function enterBook(cl, book, restore = false, guard = () => true) {
   clearInterval(accessTimer);
   accessTimer = setInterval(checkAccess, 60000);
   presenceSession = M.uid();
-  presence = null;
+  resetPresenceView();
   clearInterval(presenceTimer);
-  presenceTimer = setInterval(pollPresence,30000);
+  // Keep the original server heartbeat independent of the roster display frequency.
+  presenceTimer = setInterval(() => pollPresence(false), 30000);
   go('home');
-  pollPresence();
+  pollPresence(false);
   if (!kept) notify('瀏覽器無法保留登入。請允許網站儲存資料，並使用一般瀏覽模式。');
 }
 async function reopen() {
@@ -388,37 +406,86 @@ let roster = null,
   rosterVersion = 0;
 const teamPages = () => (cloud ? [...pages, ['team', 'shield', '管理者']] : pages);
 const reviewActions = { approve: '核准', reject: '拒絕', revoke: '停用', restore: '恢復權限' };
-function presencePanel() {
+function presenceStatus() {
   if (!navigator.onLine || !presence || Date.now()-presence.received>90000)
-    return '<div class="panel-top"><h2>管理者在線狀態</h2></div><p class="muted">在線狀態暫未確認，請確認連線或更新名單。</p><p class="muted">僅供協作參考，仍以帳本版本檢查防止覆蓋。</p>';
+    return '<p class="muted">在線狀態暫未確認，請確認連線或手動更新。</p>';
   const rows=presence.members, online=rows.filter(m=>m.online).length;
-  return `<div class="panel-top"><h2>管理者在線狀態</h2>${badge(online+' 人在線')}</div>
+  return `<div class="presence-summary">${badge(online+' 人在線')}</div>
     ${online>1?'<div class="notice">目前有多位管理者在線。修改前建議先協調並重新整理帳本。</div>':''}
     <div class="presence-list">${rows.map(m=>`<div class="presence-row"><div class="presence-who"><strong>${E(m.name)}${m.self?'（你）':''}</strong><bdi class="muted">${E(m.email)}</bdi></div><span class="presence-status ${m.online?'is-online':'is-offline'}"><i></i>${m.online?'在線':'離線'}</span></div>`).join('')}</div>
-    <p class="muted presence-help">每 30 秒更新；90 秒未收到訊號即視為離線（背景頁籤可能離線）。最近確認：${E(stamp(presence.asOf))}。在線不代表正在編輯。</p>`;
+    <p class="muted presence-help">最近確認：${E(stamp(presence.asOf))}</p>`;
+}
+function presencePanel() {
+  return `<div class="panel-top"><h2>管理者在線狀態</h2></div>
+    <div class="presence-controls">
+      <label>自動更新間隔<select id="presence-interval">${presenceIntervals.map(n=>opt(n,n+' 秒'+(n===30?'（預設）':''),n===presenceRefreshSeconds)).join('')}</select></label>
+      <button type="button" id="presence-refresh" data-act="presence-refresh" ${presenceViewRequest || !navigator.onLine?'disabled':''}>${presenceViewRequest?'更新中…':'立即更新'}</button>
+    </div>
+    <div id="presence-status-body" aria-live="polite" aria-busy="${!!presenceViewRequest}">${presenceStatus()}</div>
+    <p class="muted presence-help">此裝置會記住更新間隔；管理者頁面開啟時自動更新。前景 App 每 30 秒送出在線訊號，90 秒未收到訊號即視為離線（背景頁籤可能離線）。在線不代表正在編輯。</p>`;
 }
 function updatePresencePanel() {
-  const el=$('#presence-panel');
-  if(el) el.innerHTML=presencePanel();
+  const body=$('#presence-status-body'), button=$('#presence-refresh');
+  if(body) {
+    body.innerHTML=presenceStatus();
+    body.setAttribute('aria-busy', String(!!presenceViewRequest));
+  }
+  if(button) {
+    button.disabled=!!presenceViewRequest || !navigator.onLine;
+    button.textContent=presenceViewRequest?'更新中…':'立即更新';
+  }
 }
-async function pollPresence() {
-  const cl=cloud, session=presenceSession;
-  if(!cl||!session||document.hidden||!navigator.onLine) {updatePresencePanel();return;}
-  if(cl.presencePending) return cl.presencePending;
-  cl.presencePending=(async()=>{
-    try {
-      const result=await cl.rpc('rb_presence',{p_session:session,p_online:true});
-      if(cl!==cloud || session!==presenceSession) return;
-      if(!Array.isArray(result.members)) throw Error('在線狀態格式錯誤');
-      presence={...result,received:Date.now()};
-    } catch {
-      if(cl===cloud && session===presenceSession) presence=null;
-    } finally {
-      if(cl===cloud && session===presenceSession) updatePresencePanel();
-      cl.presencePending=null;
-    }
-  })();
-  return cl.presencePending;
+function schedulePresenceRefresh() {
+  clearInterval(presenceRefreshTimer);
+  if(cloud && page==='team')
+    presenceRefreshTimer=setInterval(()=>pollPresence(true),presenceRefreshSeconds*1000);
+}
+function setPresenceInterval(value) {
+  const seconds=Number(value);
+  if(!presenceIntervals.includes(seconds)) return;
+  presenceRefreshSeconds=seconds;
+  try {localStorage.setItem(presencePreferenceKey,String(seconds));} catch {}
+  schedulePresenceRefresh();
+  pollPresence(true);
+}
+async function refreshPresenceNow() {
+  if(!cloud || page!=='team') return;
+  schedulePresenceRefresh();
+  await pollPresence(true);
+}
+async function pollPresence(publish = true) {
+  const cl=cloud, session=presenceSession, epoch=presenceEpoch;
+  if(!cl||!session||document.hidden||!navigator.onLine) return;
+  publish=publish && page==='team';
+  const valid=()=>cl===cloud && session===presenceSession && epoch===presenceEpoch && navigator.onLine;
+  // Manual refresh, auto-refresh and heartbeat may share a single in-flight RPC.
+  let request=cl.presencePending;
+  if(!request || request.session!==session || request.epoch!==epoch) {
+    request={session,epoch};
+    cl.presencePending=request;
+    request.promise=(async()=>{
+      try {
+        const result=await cl.rpc('rb_presence',{p_session:session,p_online:true});
+        if(!Array.isArray(result.members) || !Number.isFinite(Date.parse(result.asOf))) throw Error('在線狀態格式錯誤');
+        return {...result,received:Date.now()};
+      } catch {return null;}
+    })();
+    request.promise.finally(()=>{if(cl.presencePending===request) cl.presencePending=null;});
+  }
+  if(!publish) return request.promise;
+  presenceViewRequest=request;
+  updatePresencePanel();
+  const result=await request.promise;
+  if(valid() && presenceViewRequest===request) {
+    presenceViewRequest=null;
+    presence=result;
+    updatePresencePanel();
+  }
+}
+function resumePresence() {
+  if(document.hidden || !navigator.onLine) return;
+  schedulePresenceRefresh();
+  pollPresence(page==='team');
 }
 function team() {
   const owner = cloud.role === 'owner';
@@ -758,6 +825,8 @@ function go(p) {
   dateTo = '';
   productFilter = 'all';
   render();
+  schedulePresenceRefresh();
+  if(page==='team') pollPresence(true);
   window.scrollTo(0, 0);
 }
 async function setActive(id) {
@@ -1458,7 +1527,10 @@ function photoViewer(id) {
   if (img.complete && !img.naturalWidth) img.onerror();
   const observer = new ResizeObserver(() => form.isConnected ? layout() : observer.disconnect());
   observer.observe(stage);
-  dialog.addEventListener('close', () => observer.disconnect(), {once:true});
+  document.addEventListener('change', (e) => {
+  if(e.target.id==='presence-interval' && cloud && page==='team') setPresenceInterval(e.target.value);
+});
+dialog.addEventListener('close', () => observer.disconnect(), {once:true});
   stage.addEventListener('wheel', (e) => {
     e.preventDefault();
     const r = stage.getBoundingClientRect();
@@ -1527,11 +1599,12 @@ function productModal(id) {
     };
   let img = p.image, frame = M.photoFrame(p), photoTicket = 0;
   const candidates=x.products.filter(q=>q.id!==p.id&&!M.isBundle(q));
-  const preset=M.presetComponents(x,p), history=M.legacyBundleLines(x,p.id), priorBundle=M.isBundle(p);
+  const preset=M.presetComponents(x,p), priorBundle=M.isBundle(p);
+  const history=M.bundleHistory(x,p.id,M.components(p));
   const compRow=(r={productId:'',qty:1})=>`<div class="bundle-entry">${field('組成商品',`<select name="componentProduct">${opt('','請選擇商品',!r.productId)}${candidates.map(q=>opt(q.id,q.name+(q.unit?' · '+q.unit:'')+(q.sku?' · '+q.sku:''),q.id===r.productId)).join('')}</select>`)}${field('每組數量',textInput('componentQty',r.qty,'number','min="1" max="1000000" step="1"'))}<button type="button" class="small danger ghost component-remove">移除</button></div>`;
   let form = modal(
     id ? '編輯商品' : '新增商品',
-    `<div class="form-grid">${field('商品名稱', textInput('name', p.name, 'text', 'required maxlength="100"'), 'full')}${field('SKU / 商品編號', textInput('sku', p.sku, 'text', 'maxlength="50"'))}${field('規格 / 單位', textInput('unit', p.unit, 'text', 'placeholder="300g / 1組"'))}${x.tiers.map((t, i) => field(E(t), money('price' + i, p.prices[t], true))).join('')}${field('商品類型',`<select name="productKind">${opt('single','單一商品',!priorBundle)}${opt('bundle','組合商品',priorBundle)}</select>`,'full')}<div class="full bundle-editor" id="bundle-editor" ${priorBundle?'':'hidden'}><div class="panel-top"><h3>組合商品組成</h3><button type="button" id="component-add" class="small">＋ 加入商品</button></div>${preset?`<button type="button" id="component-preset" class="small">套用${E(p.name)}組成</button>`:''}<div id="component-rows">${M.components(p).map(compRow).join('')}</div><p class="muted">由既有單一商品組成；每售出一組即按每組用量扣除成分庫存。不需另外登記禮盒庫存。</p>${history.length?`<label class="bundle-history"><input type="checkbox" name="applyHistory" ${priorBundle?'':'checked'}><span>同時套用未設定組成的既有訂單（${history.length} 筆品項、${history.reduce((n,l)=>n+l.qty,0)} 組，含取消紀錄）</span></label><p class="muted">取消的訂單仍不扣庫存，恢復時才扣；已保存組成的歷史品項不會被修改。</p>`:''}<div id="bundle-preview" class="bundle-preview" aria-live="polite"></div></div><div class="full" id="single-inventory" ${priorBundle?'hidden':''}>${field('庫存管理', `<select name="inventoryEnabled">${opt('no','不需要（在庫不限）',!M.tracksStock(p))}${opt('yes','需要（依進貨紀錄計算）',M.tracksStock(p))}</select>`)}<p class="muted inventory-hint">需要庫存管理時，儲存商品後可按「維護庫存」登記每批進貨。停用追蹤會保留既有進貨紀錄。</p></div><div class="full photo-editor"><h3>商品照片</h3><div class="photo-file-row"><label for="photo-file" class="sr-only">選擇商品照片</label><input id="photo-file" type="file" accept="image/*">${btn('移除照片', 'photo-clear', '', 'small')}</div><div id="photo-controls" ${img ? '' : 'hidden'}><div class="photo-editor-preview" id="photo-frame"><img class="photo-preview" id="photo-preview" ${img ? 'src="' + E(img) + '"' : ''} alt="商品照片構圖預覽" draggable="false"></div>${field('圖片版型', `<select id="photo-layout">${opt('auto','自動滿寬（完整比例）')}${opt('cover','固定 4:3 滿版（可裁切）')}</select>`)}<label>構圖縮放 <output id="photo-scale-text">100%</output><input id="photo-scale" type="range" min="100" max="300" step="1"></label><div id="photo-position" class="photo-position"><label>左右位置<input id="photo-x" type="range" min="0" max="100" step="1"></label><label>上下位置<input id="photo-y" type="range" min="0" max="100" step="1"></label></div><button type="button" id="photo-reset" class="small">恢復自動滿寬</button><p class="muted photo-tip">預設依原始比例滿寬、不裁切。放大或採固定比例時，可調整構圖位置；不改變已儲存照片。</p></div></div>${field('備註', area('note', p.note), 'full')}</div>`,
+    `<div class="form-grid">${field('商品名稱', textInput('name', p.name, 'text', 'required maxlength="100"'), 'full')}${field('SKU / 商品編號', textInput('sku', p.sku, 'text', 'maxlength="50"'))}${field('規格 / 單位', textInput('unit', p.unit, 'text', 'placeholder="300g / 1組"'))}${x.tiers.map((t, i) => field(E(t), money('price' + i, p.prices[t], true))).join('')}${field('商品類型',`<select name="productKind">${opt('single','單一商品',!priorBundle)}${opt('bundle','組合商品',priorBundle)}</select>`,'full')}<div class="full bundle-editor" id="bundle-editor" ${priorBundle?'':'hidden'}><div class="panel-top"><h3>組合商品組成</h3><button type="button" id="component-add" class="small">＋ 加入商品</button></div>${preset?`<button type="button" id="component-preset" class="small">套用${E(p.name)}組成</button>`:''}<div id="component-rows">${M.components(p).map(compRow).join('')}</div><p class="muted">由既有單一商品組成；每售出一組即按每組用量扣除成分庫存。不需另外登記禮盒庫存。</p> ${history.entries.lines?'<div class="bundle-history-settings"><h3>套用至既有訂單</h3><p class="muted">修正填錯的組成時，選擇「全部既有訂單」即可重新計算。即使目前組成已正確，仍可修正舊訂單。</p>'+field('套用範圍','<select name="historyMode">'+opt('future','僅新訂單（保留既有組成）',priorBundle)+opt('missing','僅未設定組成的既有訂單',!priorBundle)+opt('all','全部既有訂單（含已設定組成）')+'</select>')+'<div id="history-preview" aria-live="polite"></div></div>':''}<div id="bundle-preview" class="bundle-preview" aria-live="polite"></div></div><div class="full" id="single-inventory" ${priorBundle?'hidden':''}>${field('庫存管理', `<select name="inventoryEnabled">${opt('no','不需要（在庫不限）',!M.tracksStock(p))}${opt('yes','需要（依進貨紀錄計算）',M.tracksStock(p))}</select>`)}<p class="muted inventory-hint">需要庫存管理時，儲存商品後可按「維護庫存」登記每批進貨。停用追蹤會保留既有進貨紀錄。</p></div><div class="full photo-editor"><h3>商品照片</h3><div class="photo-file-row"><label for="photo-file" class="sr-only">選擇商品照片</label><input id="photo-file" type="file" accept="image/*">${btn('移除照片', 'photo-clear', '', 'small')}</div><div id="photo-controls" ${img ? '' : 'hidden'}><div class="photo-editor-preview" id="photo-frame"><img class="photo-preview" id="photo-preview" ${img ? 'src="' + E(img) + '"' : ''} alt="商品照片構圖預覽" draggable="false"></div>${field('圖片版型', `<select id="photo-layout">${opt('auto','自動滿寬（完整比例）')}${opt('cover','固定 4:3 滿版（可裁切）')}</select>`)}<label>構圖縮放 <output id="photo-scale-text">100%</output><input id="photo-scale" type="range" min="100" max="300" step="1"></label><div id="photo-position" class="photo-position"><label>左右位置<input id="photo-x" type="range" min="0" max="100" step="1"></label><label>上下位置<input id="photo-y" type="range" min="0" max="100" step="1"></label></div><button type="button" id="photo-reset" class="small">恢復自動滿寬</button><p class="muted photo-tip">預設依原始比例滿寬、不裁切。放大或採固定比例時，可調整構圖位置；不改變已儲存照片。</p></div></div>${field('備註', area('note', p.note), 'full')}</div>`,
     async (fd) => {
       let products = x.products,
         sku = val(fd, 'sku');
@@ -1541,12 +1614,15 @@ function productModal(id) {
       if(bundle&&!M.validComponents(x,p.id,parts)) throw Error('組合需至少一項既有單一商品；不可重複、組合套組合或設定不存在的商品，且每組數量須大於零');
       if(bundle&&M.referencedAsComponent(x,p.id)) throw Error('此商品已被其他組合或歷史組合訂單使用，不可改為組合商品');
       if(bundle&&!priorBundle&&M.tracksStock(p)&&!confirm('組合改由成分庫存計算，將停止此商品自身庫存管理，原進貨紀錄仍保留。確認？')) throw Error('已取消轉換');
-      const adopt=bundle&&fd.has('applyHistory');
-      if(adopt) {
-        const copy=structuredClone(x);M.applyBundleHistory(copy,p.id,parts);
-        const a=M.orderDemand(x),b=M.orderDemand(copy);
-        const warnings=x.products.filter(q=>M.tracksStock(q)&&(b.get(q.id)||0)>(a.get(q.id)||0)&&M.totalStock(x,q)<(b.get(q.id)||0)).map(q=>q.name+'：套用後在庫 '+(M.totalStock(x,q)-(b.get(q.id)||0)));
-        if(warnings.length&&!confirm('套用既有訂單後將有超量庫存：\n'+warnings.join('\n')+'\n仍要儲存？')) throw Error('已取消儲存');
+      const historyMode=bundle?(val(fd,'historyMode')||'future'):'future';
+      const plan=bundle?M.bundleHistoryPreview(x,p.id,parts,historyMode):null;
+      if(plan?.changed.lines) {
+        const a=plan.changed;
+        const warnings=plan.delta.filter(r=>r.remaining!==null&&r.next>r.old&&r.remaining<0).map(r=>r.name+'：套用後在庫 '+r.remaining);
+        const message='確認套用「'+p.name+'」組成至 '+a.orders+' 筆既有訂單（'+a.lines+' 筆品項；有效 '+a.active+' 組、已取消 '+a.canceled+' 組）？\n'+
+          '僅更新此商品的組成快照，其他商品、數量、售價、收款及出貨狀態不變。'+
+          (warnings.length?'\n注意：套用後庫存不足：\n'+warnings.join('\n'):'');
+        if(!confirm(message)) throw Error('已取消儲存，未改動商品或訂單');
       }
       let newP = {
         id: p.id,
@@ -1567,7 +1643,7 @@ function productModal(id) {
         let i = w.products.findIndex((q) => q.id === p.id);
         if (i < 0) w.products.push(newP);
         else w.products[i] = newP;
-        if(adopt) M.applyBundleHistory(w,p.id,parts);
+        if(bundle&&historyMode!=='future') M.applyBundleHistory(w,p.id,parts,historyMode);
       });
     },
   );
@@ -1584,13 +1660,24 @@ function productModal(id) {
     try {
       const parts=readComponents();
       if(!M.validComponents(x,p.id,parts)) throw Error('請選擇不同商品及正整數用量');
-      const trial=structuredClone(x), target=find(trial.products,p.id);
+      const historyMode=form.elements.historyMode?.value||'future';
+      const plan=M.bundleHistoryPreview(x,p.id,parts,historyMode);
+      const trial=plan.trial, target=find(trial.products,p.id);
       const draft={...structuredClone(p),components:parts,...M.inventoryFields(false,M.inventory(x,p).receipts)};
       if(target) Object.assign(target,draft);else trial.products.push(draft);
-      if(form.elements.applyHistory?.checked) M.applyBundleHistory(trial,p.id,parts);
+      const hp=form.querySelector('#history-preview');
+      if(hp) {
+        const {entries,different,missing,changed,delta}=plan;
+        const n=changed, stockCell=(v)=>v===null?'不限':String(v);
+        hp.innerHTML='<p>本期共 '+entries.orders+' 筆相關訂單（有效 '+entries.active+' 組、取消 '+entries.canceled+' 組）。<br>與目前編輯組成不同：有效 '+different.active+' 組、取消 '+different.canceled+' 組（其中未設定組成：'+missing.lines+' 筆品項）。</p>'+
+          (different.lines&&historyMode==='future'?'<p class="notice">既有訂單組成與目前設定不同，若需修正錯誤請選「全部既有訂單」。</p>':'')+
+          '<strong>此次將修正 '+n.orders+' 筆訂單、'+n.lines+' 筆品項（有效 '+n.active+' 組、取消 '+n.canceled+' 組）</strong>'+
+          (delta.length?'<div class="history-deltas">'+delta.map(r=>'<div class="history-delta"><strong>'+E(r.name)+'</strong><span>總用量：'+r.old+' → '+r.next+'</span><span>在庫：'+stockCell(r.available)+' → '+stockCell(r.remaining)+'</span></div>').join('')+'</div>':'<p class="muted">有效訂單的成分用量無變動。</p>')+
+          '<p class="muted">已取消訂單不扣庫存，恢復時採修正後組成。價格、付款及出貨不變。</p>';
+      }
       const limits=M.bundleLimits(trial,draft);
       box.innerHTML=`<strong>儲存後可組合：${stockText(M.stock(trial,draft))}${M.stock(trial,draft)===null?'':' 組'}</strong><div class="bundle-preview-list">${limits.map(r=>`<div><span>${E(r.name)} × ${r.qty}</span><span>在庫：${stockText(r.available)}</span></div>`).join('')}</div>`;
-    } catch(e) {box.textContent='請選擇不同商品並填寫每組正整數用量。';}
+    } catch(e) {box.textContent='請選擇不同商品並填寫每組正整數用量。';const hp=form.querySelector('#history-preview');if(hp) hp.textContent='請先確認組成。';}
   }
   function toggleKind() {
     const bundle=kind.value==='bundle';
@@ -1610,7 +1697,7 @@ function productModal(id) {
   rows.addEventListener('click',e=>{const b=e.target.closest('.component-remove');if(b){b.closest('.bundle-entry').remove();previewBundle();}});
   rows.addEventListener('input',previewBundle);
   rows.addEventListener('change',previewBundle);
-  if(form.elements.applyHistory) form.elements.applyHistory.onchange=previewBundle;
+  if(form.elements.historyMode) form.elements.historyMode.onchange=previewBundle;
   toggleKind();
   const file = form.querySelector('#photo-file'),
     preview = form.querySelector('#photo-preview'),
@@ -2261,6 +2348,9 @@ async function runAction(a, id) {
     case 'team-refresh':
       await loadTeam();
       break;
+    case 'presence-refresh':
+      await refreshPresenceNow();
+      break;
     case 'team-approve':
     case 'team-reject':
     case 'team-revoke':
@@ -2564,9 +2654,9 @@ dialog.addEventListener('close', () => {
 });
 window.addEventListener('storage', syncDevice);
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) {checkAccess();pollPresence();}
+  if (event.persisted) {checkAccess();resumePresence();}
 });
-document.addEventListener('visibilitychange', () => {checkAccess();pollPresence();});
+document.addEventListener('visibilitychange', () => {checkAccess();resumePresence();});
 window.addEventListener('hashchange', () => {
   if (!config || !/(?:^#|&)(access_token|refresh_token|type|error|error_code)=/.test(location.hash))
     return;
@@ -2584,11 +2674,11 @@ window.addEventListener('online', () => {
     reopen();
     return;
   }
-  checkAccess();pollPresence();
+  checkAccess();resumePresence();
   if (!dialog.open && (!config || cloud)) render();
 });
 window.addEventListener('offline', () => {
-  presence=null;updatePresencePanel();
+  resetPresenceView();updatePresencePanel();
   if (!dialog.open && (!config || cloud)) render();
 });
 window.addEventListener('beforeinstallprompt', (e) => {

@@ -80,3 +80,145 @@ test('inventory dashboard and catalog replace the fixed-five warning',()=>{
   assert.match(products,/需庫存管理/);
   assert.match(products,/維護庫存/);
 });
+
+test('V2.6.1 product editor preview, confirm, cancellation and idempotent correction via DOM double',async()=>{
+  const ctx=context();
+  const code=funcs+`
+  (async()=>{
+    const x=M.demoCycle(),[candy,peanut,spicy,peas,beans,b1,b2]=x.products;
+    b1.components=M.presetComponents(x,b1);b2.components=M.presetComponents(x,b2);
+    for(const p of [b1,b2]) Object.assign(p,M.inventoryFields(false,[]));
+    const wrong=x.orders.flatMap(o=>o.lines).filter(l=>l.productId===b2.id);
+    for(const l of wrong) l.components=M.components(b1);
+    state={schema:1,active:x.id,cycles:[x]};
+    const snapshot=JSON.stringify(state);
+    const make=()=>({value:'',style:{},children:[],addEventListener(){},querySelectorAll(){return []}});
+    const els=new Map();
+    for(const key of ['#bundle-editor','#component-rows','#single-inventory','#bundle-preview','#history-preview','#component-add','#component-preset','#photo-file','#photo-preview','#photo-frame','#photo-controls','[data-act="photo-clear"]','#photo-layout','#photo-scale','#photo-x','#photo-y','[type=submit]','#photo-scale-text','#photo-position','#photo-reset']) els.set(key,make());
+    const rows=els.get('#component-rows');
+    const rowEls=b2.components.map(r=>({querySelector(sel){return {value:sel.includes('componentProduct')?r.productId:String(r.qty)}}}));
+    rows.children=rowEls;rows.querySelectorAll=(s)=>s==='.bundle-entry'?rowEls:[];
+    const form={elements:{productKind:{value:'bundle'},inventoryEnabled:{value:'no'},historyMode:{value:'future'}},querySelector(s){return els.get(s)}};
+    let submit,html,confirmText,accept=false;
+    modal=(title,body,callback)=>{html=body;submit=callback;return form};
+    globalThis.confirm=(msg)=>{confirmText=msg;return accept};
+    commit=async fn=>{const next=structuredClone(state);fn(next,next.cycles[0]);M.validate(next);state=next};
+    productModal(b2.id);
+    const box=els.get('#history-preview');
+    const before=box.innerHTML;
+    form.elements.historyMode.value='all';form.elements.historyMode.onchange();
+    const after=box.innerHTML;
+    const fields=new Map([['sku',b2.sku],['name',b2.name],['unit',b2.unit],['productKind','bundle'],['historyMode','all'],['note',b2.note],...x.tiers.map((t,i)=>['price'+i,M.decimal(b2.prices[t])])]);
+    let rejected=false;
+    try{await submit(fields)}catch(e){rejected=e.message.includes('未改動')}
+    const unchanged=JSON.stringify(state)===snapshot;
+    accept=true;await submit(fields);
+    const corrected=state.cycles[0];
+    const correctedParts=corrected.orders.flatMap(o=>o.lines).filter(l=>l.productId===b2.id).every(l=>M.sameComponents(l.components,b2.components));
+    return {html,before,after,confirmText,rejected,unchanged,correctedParts,afterUsage:M.componentQty(corrected,peas),beforeUsage:M.componentQty(x,peas)};
+  })()`;
+  const r=await vm.runInContext(code,ctx);
+  assert.match(r.html,/全部既有訂單（含已設定組成）/);
+  assert.match(r.before,/既有訂單組成與目前設定不同/);
+  assert.match(r.after,/原味豌豆酥/);
+  assert.match(r.after,/總用量：6 → 8/);
+  assert.match(r.confirmText,/僅更新此商品的組成快照/);
+  assert.equal(r.rejected,true);assert.equal(r.unchanged,true);
+  assert.equal(r.correctedParts,true);assert.equal(r.afterUsage-r.beforeUsage,2);
+});
+
+test('V2.7 presence preference, isolated display timer, manual refresh and unchanged heartbeat', async()=>{
+  const ctx=context(), timers=new Map(), stored=new Map(), calls=[];
+  let id=0;
+  const nodes={
+    '#presence-status-body':{setAttribute(k,v){this[k]=v}},
+    '#presence-refresh':{},
+  };
+  Object.assign(ctx,{
+    document:{querySelector:s=>nodes[s]||null,hidden:false},
+    setInterval:(fn,ms)=>{timers.set(++id,{fn,ms});return id},
+    clearInterval:i=>timers.delete(i),
+    localStorage:{getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v)},
+    request:async(name,args)=>{
+      calls.push({name,args});
+      return {asOf:'2026-12-20T12:00:00Z',members:[{name:'測試',email:'demo@example.test',online:calls.length%2===1,self:true}]};
+    },
+    verify:(condition,message)=>assert.ok(condition,message),
+    calls,timers,nodes,stored
+  });
+  await vm.runInContext(funcs+`
+    (async()=>{
+      cloud={role:'owner',rpc:request};presenceSession='test-session';page='team';
+      verify(presenceRefreshSeconds===30,'default');
+      verify(presencePanel().includes('30 秒（預設）') && presencePanel().includes('立即更新'),'controls');
+      presenceTimer=setInterval(()=>pollPresence(false),30000);
+      schedulePresenceRefresh();
+      verify(timers.size===2 && timers.get(presenceRefreshTimer).ms===30000,'initial schedules');
+      setPresenceInterval(10);
+      await pollPresence(true);
+      verify(timers.size===2 && timers.get(presenceRefreshTimer).ms===10000,'10-second schedule');
+      verify(calls.length===1 && nodes['#presence-status-body'].innerHTML.includes('1 人在線'),'coalesced display');
+      verify(stored.get(presencePreferenceKey)==='10' && readPresenceInterval()===10,'persisted preference');
+      const previous=presence;
+      await timers.get(presenceTimer).fn();
+      verify(presence===previous && calls.length===2,'heartbeat alone does not republish roster');
+      await timers.get(presenceRefreshTimer).fn();
+      verify(calls.length===3,'auto refresh runs');
+      const before=presenceRefreshTimer;
+      await refreshPresenceNow();
+      verify(calls.length===4 && presenceRefreshTimer!==before && !timers.has(before),'manual refresh resets timer');
+      verify(nodes['#presence-status-body'].innerHTML.includes('0 人在線'),'manual updates result');
+      for(const n of [15,30,60]) {
+        setPresenceInterval(n); await pollPresence(true);
+        verify(timers.get(presenceRefreshTimer).ms===n*1000 && timers.size===2, 'switch interval '+n);
+      }
+      setPresenceInterval(999);
+      verify(presenceRefreshSeconds===60 && stored.get(presencePreferenceKey)==='60','invalid interval rejected');
+      stored.set(presencePreferenceKey,'999');verify(readPresenceInterval()===30,'invalid saved interval falls back');
+      page='home';schedulePresenceRefresh();
+      verify(timers.size===1 && timers.has(presenceTimer),'leave page stops display timer only');
+      page='team'; schedulePresenceRefresh();
+      verify(timers.size===2,'reenter');
+      document.hidden=true;
+      const count=calls.length;
+      await timers.get(presenceTimer).fn();await timers.get(presenceRefreshTimer).fn();
+      verify(calls.length===count,'background pauses requests');
+      document.hidden=false;resumePresence();await pollPresence(true);
+      verify(calls.length===count+1,'foreground refresh');
+      verify(calls.every(c=>c.name==='rb_presence' && c.args.p_online),'presence only, no ledger writes');
+    })()`,ctx);
+});
+
+test('V2.7 presence coalesces requests, recovers from failure and ignores pre-offline responses',async()=>{
+  const ctx=context(), status={setAttribute(){}}, button={};
+  Object.assign(ctx,{
+    document:{hidden:false,querySelector:s=>s==='#presence-status-body'?status:s==='#presence-refresh'?button:null},
+    verify:(condition,message)=>assert.ok(condition,message), status, button
+  });
+  await vm.runInContext(funcs+`
+    (async()=>{
+      page='team';presenceSession='session';
+      let resolve, calls=0;
+      cloud={role:'owner',rpc:()=>{calls++;return new Promise(r=>resolve=r)}};
+      const result={asOf:'2026-12-20T12:00:00Z',members:[{name:'測試',email:'demo@example.test',online:true}]};
+      const heartbeat=pollPresence(false), display=pollPresence(true);
+      verify(calls===1 && button.disabled && button.textContent==='更新中…','shared request and loading');
+      resolve(result);await Promise.all([heartbeat,display]);
+      verify(!button.disabled && status.innerHTML.includes('最近確認：'),'successful last update');
+      const pending=pollPresence(true), oldResolve=resolve;
+      navigator.onLine=false;resetPresenceView();updatePresencePanel();
+      verify(button.disabled && status.innerHTML.includes('暫未確認'),'offline unknown');
+      navigator.onLine=true;
+      const newer=pollPresence(true);oldResolve(result);await pending;
+      verify(presence===null && button.disabled,'discard old response');
+      resolve(result);await newer;
+      verify(presence.members.length===1 && !button.disabled,'online recovery');
+      cloud.rpc=async()=>{throw Error('network')};await pollPresence(true);
+      verify(!presence && status.innerHTML.includes('暫未確認') && !button.disabled,'failure supports retry');
+      cloud.rpc=async()=>result;await pollPresence(true);
+      verify(status.innerHTML.includes('1 人在線'),'retry');
+      const departing=pollPresence(true);await departing;
+      resetPresenceView();cloud=null;presenceSession=null;await pollPresence(true);
+      verify(!presence,'logout clears roster');
+    })()`,ctx);
+});

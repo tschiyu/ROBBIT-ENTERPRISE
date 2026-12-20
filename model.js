@@ -1,4 +1,4 @@
-export const VERSION = '2.6.0',
+export const VERSION = '2.7.0',
   SCHEMA = 1;
 export const uid = () => crypto.randomUUID();
 export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
@@ -154,9 +154,39 @@ export function shortages(c,lines,previous=[]) {
 }
 export const referencedAsComponent = (c,id) => c.products.some(p=>p.components?.some(r=>r.productId===id))
   || c.orders.some(o=>o.lines.some(l=>l.components?.some(r=>r.productId===id)));
+// Explicitly repair snapshots only for the selected product and cycle.
 export const legacyBundleLines = (c,id) => c.orders.flatMap(o=>o.lines.filter(l=>l.productId===id&&!l.components?.length));
-export function applyBundleHistory(c,id,parts) {
-  for(const l of legacyBundleLines(c,id)) l.components=structuredClone(parts);
+export function sameComponents(a=[],b=[]) {
+  return a.length===b.length && a.every(r=>b.some(q=>q.productId===r.productId&&q.qty===r.qty));
+}
+export function bundleHistory(c,id,parts,mode='all') {
+  check(['future','missing','all'].includes(mode),'歷史訂單套用範圍');
+  const entries=c.orders.flatMap(o=>o.lines.filter(l=>l.productId===id).map(l=>({o,l})));
+  const missing=entries.filter(({l})=>!l.components?.length);
+  const different=entries.filter(({l})=>!sameComponents(l.components||[],parts));
+  const changes=mode==='future'?[]:mode==='missing'?missing:different;
+  const stats=(rows)=>({lines:rows.length,orders:new Set(rows.map(({o})=>o.id)).size,
+    active:rows.filter(({o})=>!o.canceled).reduce((n,{l})=>n+l.qty,0),
+    canceled:rows.filter(({o})=>o.canceled).reduce((n,{l})=>n+l.qty,0)});
+  return {entries:stats(entries),missing:stats(missing),different:stats(different),changed:stats(changes),changes};
+}
+export function applyBundleHistory(c,id,parts,mode='missing') {
+  check(validComponents(c,id,parts),'組合成分');
+  const plan=bundleHistory(c,id,parts,mode);
+  for(const {l} of plan.changes) l.components=structuredClone(parts);
+  return plan.changed;
+}
+export function bundleHistoryPreview(c,id,parts,mode) {
+  const trial=structuredClone(c);
+  const stats=bundleHistory(c,id,parts,mode);
+  applyBundleHistory(trial,id,parts,mode);
+  const before=orderDemand(c),after=orderDemand(trial);
+  const delta=c.products.filter(p=>p.id!==id).flatMap(p=>{
+    const old=before.get(p.id)||0,next=after.get(p.id)||0;
+    if(old===next) return [];
+    return [{id:p.id,name:p.name,old,next,available:physicalStock(c,p,before),remaining:physicalStock(c,p,after)}];
+  });
+  return {...stats,delta,trial};
 }
 // Presets use unique SKU (or a unique exact catalog name) within this cycle.
 // They are only suggestions; never mutate existing data without saving.

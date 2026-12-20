@@ -1,4 +1,4 @@
-# ROBBIT ENTERPRISE V2.6.0｜部署與發行
+# ROBBIT ENTERPRISE V2.7.0｜部署與發行
 
 正常進版只需要一份完整 ZIP 和本機 Git 工作目錄。Supabase 繼續提供身分驗證、帳本及客戶查閱。Actions 會在新版本有資料庫變更時套用尚未執行的 SQL。帳號停用、服務暫停、用量超限或金鑰更換仍需要處理。
 
@@ -33,7 +33,7 @@ py -3 -c "import getpass,urllib.parse; print(urllib.parse.quote(getpass.getpass(
 
 ### 信箱驗證與密碼重設
 
-在 Supabase → Authentication 逐項確認。設定位置可能隨後台調整。可搭配 [圖解手冊第 21 頁](UserManual.pdf#page=21)。
+在 Supabase → Authentication 逐項確認。設定位置可能隨後台調整；技術設定僅列在本部署文件。
 
 | 設定位置 | 正式值與驗收方式 |
 |---|---|
@@ -83,7 +83,7 @@ py -3 scripts/release.py check
 git init -b main
 git add -- .
 git status --short
-git commit -m "Release ROBBIT ENTERPRISE V2.6.0"
+git commit -m "Release ROBBIT ENTERPRISE V2.7.0"
 git remote add origin https://github.com/OWNER/ROBBIT-ENTERPRISE.git
 git push -u origin main
 ```
@@ -122,13 +122,14 @@ git push -u origin main
 
 原 `public.robbit_backups` 快照資料保留。管理者共用原主管理者名下的帳本與快照，透過受控函式讀寫。只有在首次匯入或需要回復舊資料時，才從「備份」選一份原快照或 JSON 還原。還原會建立還原前快照並撤銷全部客戶分享，無法透過還原重新啟用舊憑證。
 
-### V2.6.0 組合商品與資料相容性
+### V2.7.0 在線名單與資料相容性
 
-- Schema 仍為 1，已發行三份 SQL migration 完全保留，V2.6.0 無新增 SQL。原 Secrets、Variables、主管理者 UID、正常在線狀態功能及正式帳本不需變更。Actions 會自動核對已執行的 migration。
-- 新的可選 `products[].components` 與 `orders[].lines[].components` 位於各週期原 JSON 帳本，每項使用同一週期的商品 ID 和每組數量。舊資料沒有欄位時仍為普通商品／歷史單品，不會自動修改。在 App 中轉為組合並勾選既有未設定品項時，才原子儲存組成及歷史快照；既有已保存組成的品項不被覆蓋。
+- Schema 仍為 1，已發行三份 SQL migration 完全保留，V2.7.0 無新增 SQL。原 Secrets、Variables、主管理者 UID、正常在線狀態功能及正式帳本不需變更。Actions 會自動核對已執行的 migration。
+- 本版僅增加前端在線名單更新頻率及立即更新；選項 10／15／30／60 秒（預設 30 秒）保存在個別瀏覽器的 localStorage，不寫入帳本或資料庫。原 rb_presence 及 30 秒心跳、90 秒逾時、權限與版本檢查均維持；管理者頁查詢可與心跳共用進行中的請求，不會修改帳本版本。
+- 原有的可選 `products[].components` 與 `orders[].lines[].components` 位於各週期原 JSON 帳本，每項使用同一週期的商品 ID 和每組數量。舊資料沒有欄位時仍為普通商品／歷史單品，不會自動修改。在 App 中轉為組合並選擇套用範圍才原子儲存組成及歷史快照。選擇「全部既有訂單」可覆寫該商品原本不同的快照，包括取消品項；金額與其他欄位不變。
 - 組合只允許同週期普通商品，禁止循環與巢狀、重複成分或孤立引用；產品驗證與訂單快照驗證會檢查相關欄位。商品自身舊進貨紀錄保留但追蹤停用；實體庫存由單品進貨、單售以及有效組合訂單共同計算。原金額、照片、訂單、收款與費用保持不變，客戶對帳仍維持伺服器欄位白名單，不透露成分庫存。
-- 舊版總可供數量遷移、分批進貨、在線狀態（30 秒確認、90 秒逾時）、照片縮放、相容成本原始欄位及運費規則均保留。新功能不增加額外財務支出或銷售品項。備份、還原及週期複製支援組成，複製時重綁新週期商品 ID。
-- 升級前保存完整備份。部署後請所有管理者關閉舊 App／分頁、確認 V2.6.0 再維護，避免舊版編輯商品或訂單時清除組成快照。若需要把舊禮盒交易納入組合扣庫存，先核對有效訂單、成分進貨與歷史組成，於編輯時勾選套用，再確認在庫及原帳款並建立新版快照。
+- 舊版總可供數量遷移、分批進貨、在線狀態（30 秒心跳、90 秒逾時）、照片縮放、相容成本原始欄位及運費規則均保留。新功能不增加額外財務支出或銷售品項。備份、還原及週期複製支援組成，複製時重綁新週期商品 ID。
+- 升級前保存完整備份。部署後請所有管理者關閉舊 App／分頁、確認 V2.7.0 再維護，避免舊版編輯商品或訂單時清除組成快照。若需要把舊禮盒交易納入組合扣庫存，先核對有效訂單、成分進貨與歷史組成，於編輯時選擇適合的套用範圍，再確認在庫及原帳款並建立新版快照。
 
 若部署成功後仍顯示舊版，先備份，從「備份 → 檢查 App 更新」檢查並關閉所有舊 App／分頁再重開。桌面 Chromium 可在 DevTools → Application → Service Workers 查看新 worker 是否 waiting，選 skipWaiting 後重新載入。不要清除整個站點儲存資料。
 
@@ -144,7 +145,7 @@ git push -u origin main
 
 正式帳本使用單份 JSONB 與版本號。每次編輯提交前端驗證過的完整正式資料。資料庫鎖定帳本列，拒絕過期寫入。已授權客戶只有 `rb_statement` 可查，該函式依伺服器綁定的帳本、週期及客戶 ID 逐欄建立回應。客戶頁不接受由查詢者指定的客戶 ID。查閱碼及連結原文不存入資料表，伺服器保存查閱憑證的摘要。兩者必須分開傳送。資料庫不做真人身分核驗。查閱權杖如有外洩立即撤銷。
 
-第一次上線請依 [操作手冊第 20 頁](UserManual.pdf#page=20) 使用虛構資料驗收。若需要更換指定管理者，不要刪除舊帳號或任意變更 UID。請先完整備份，另行規劃經授權的帳本與快照移轉。
+第一次上線請用獨立測試週期及虛構客戶／交易驗收登入、收款、分享、隔離及撤銷，並核對正式資料。若需要更換指定管理者，不要刪除舊帳號或任意變更 UID。請先完整備份，另行規劃經授權的帳本與快照移轉。
 
 ## 故障處理
 
@@ -178,7 +179,7 @@ git push -u origin main
 
 1. 更新 package.json、model.js、sw.js、update.bat 和四份 Markdown，README 只寫當前狀態。更新 scripts/manual.html 的版本與內容，包含客戶頁的手冊定位。依需要調整 tests/browser_cloud.py 的實際操作與截圖。
 2. 新增 SQL 採 `YYYYMMDDHHMMSS_description.sql`，不含外層交易指令。只新增，勿重寫或刪除已發行的 migration。同步更新 scripts/release.py 清單、sw.js 快取項目、scripts/update.py 退役名單及測試。
-3. 在隔離的 PostgreSQL 測試環境依 TEST_REPORT.md 設定 PG 變數。安裝 Playwright 1.56.0、PyMuPDF、Chromium Headless Shell 與 Noto Sans CJK TC。執行下列命令。手冊產生器會走測試流程擷取新畫面，檢查排版及目錄，再嵌入來源摘要。請逐頁檢查 PDF，不得使用正式帳務。
+3. 在隔離的 PostgreSQL 測試環境依 TEST_REPORT.md 設定 PG 變數。安裝 Playwright 1.56.0、PyMuPDF、Chromium Headless Shell 與 Noto Sans CJK TC。執行下列命令。手冊產生器會走測試流程擷取新畫面，以 PyMuPDF 產生 PDF、檢查頁面排版及書籤，再嵌入來源摘要。請逐頁檢查 PDF，不得使用正式帳務。
 4. 記錄實測結果後重新封存清單並執行完整驗收。Scripts 的 check 會拒絕版本、PDF 來源摘要與發行雜湊不符的內容。文字內容正確性仍需人工核對。請勿把 checksum 當作簽章，僅使用可信來源的 ZIP。
 
 ```bash

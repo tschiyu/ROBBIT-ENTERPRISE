@@ -1145,6 +1145,10 @@ button.inventory-manage {width:100%; margin-bottom:7px;}
 .inventory-entry {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.7fr) minmax(0,1fr) auto;align-items:end;gap:8px; padding:10px; border:1px solid #dfe1d9;border-radius:10px;margin-bottom:8px; background:#f8f8f4;}
 .inventory-entry label {min-width:0;}
 .inventory-entry input {min-width:0;width:100%;box-sizing:border-box;}
+.presence-controls {display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin:0 0 14px;}
+.presence-controls label {flex:1;min-width:130px;display:grid;gap:5px;}
+.presence-controls button {flex:0 0 auto;min-height:44px;}
+.presence-summary {margin-bottom:10px;}
 .presence-list {display:grid;gap:0;}
 .presence-row {display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #e0e0d9;}
 .presence-who {min-width:0; display:grid;gap:2px;overflow-wrap:anywhere;}
@@ -1183,3 +1187,13 @@ button.inventory-manage {width:100%; margin-bottom:7px;}
 }
 
 .stock-warning { margin-top:9px; overflow-wrap:anywhere; }
+
+/* Historical bundle correction: mobile-safe comparison. */
+.bundle-history-settings{border-top:1px solid #d8e1d6;padding-top:12px;margin-top:10px}
+.bundle-history-settings h3{margin:0 0 6px}
+.bundle-history-settings .notice{margin:8px 0;padding:9px 12px}
+#history-preview{font-size:.9rem;line-height:1.55;margin-top:10px}
+.history-deltas{margin:8px 0;background:#fffefa;border:1px solid #d8e1d6;border-radius:10px;padding:0 10px}
+.history-delta{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;padding:7px 0;border-bottom:1px solid #d8e1d6}
+.history-delta:last-child{border-bottom:0}
+.history-delta strong{grid-column:1/-1}

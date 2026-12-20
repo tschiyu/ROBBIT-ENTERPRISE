@@ -15,10 +15,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page = ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    dialogs=[];reject_overstock=False
+    dialogs=[];reject_overstock=False;reject_correction=False
     def handle_dialog(d):
         dialogs.append(d.message)
-        if reject_overstock and "庫存不足" in d.message: d.dismiss()
+        if (reject_overstock and "庫存不足" in d.message) or (reject_correction and "確認套用" in d.message): d.dismiss()
         else: d.accept()
     page.on("dialog",handle_dialog)
 
@@ -313,7 +313,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     gift1.locator("[data-act=product-edit]").click()
     page.locator("[name=productKind]").select_option("bundle")
     expect(page.locator(".bundle-entry")).to_have_count(3)
-    expect(page.locator("[name=applyHistory]")).to_be_checked()
+    expect(page.locator("[name=historyMode]")).to_have_value("missing")
     modal_save()
     expect(candy.locator(".photo-badge")).to_have_text("在庫：695")
     gift2.locator("[data-act=product-edit]").click()
@@ -406,6 +406,31 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.locator("#restore-input").set_input_files(str(bundled))
     nav("商品")
     expect(candy.locator(".photo-badge")).to_have_text("在庫：687")
+    # V2.6.1: catalog already correct, old order still has two candy per box.
+    gift2.locator("[data-act=product-edit]").click()
+    expect(page.locator("[name=historyMode]")).to_have_value("future")
+    expect(page.locator("#history-preview")).to_contain_text("有效 4 組")
+    page.locator("[name=historyMode]").select_option("all")
+    expect(page.locator("#history-preview")).to_contain_text("在庫：687 → 691")
+    reject_correction=True
+    page.locator("#dialog").get_by_role("button",name="儲存",exact=True).click()
+    expect(page.locator(".form-error")).to_contain_text("未改動商品或訂單")
+    reject_correction=False
+    modal_save()
+    expect(candy.locator(".photo-badge")).to_have_text("在庫：691")
+    gift2.locator("[data-act=product-edit]").click()
+    page.locator("[name=historyMode]").select_option("all")
+    expect(page.locator("#history-preview")).to_contain_text("此次將修正 0 筆訂單")
+    modal_save()
+    nav("訂單")
+    boxrow.locator("[data-act=order-detail]").click()
+    expect(page.locator("dialog .line-components")).to_contain_text("古早味花生糖 × 1")
+    page.locator("#dialog").get_by_role("button",name="關閉",exact=True).click()
+    nav("商品")
+    with page.expect_download() as dl:
+        page.get_by_role("button",name="匯出商品資料",exact=True).click()
+    cat=list(csv.DictReader(io.StringIO(dl.value.path().read_text(encoding="utf-8-sig"))))
+    assert next(r for r in cat if r["商品"]=="古早味花生糖")["組合用量"]=="6"
     nav("備份")
     page.locator("#restore-input").set_input_files(str(backup))
     nav("總覽")
