@@ -2,7 +2,7 @@
 setlocal
 chcp 65001 >nul
 cd /d "%~dp0"
-echo ROBBIT ENTERPRISE V2.7.1 - GitHub update
+echo ROBBIT ENTERPRISE V2.8.0 - GitHub update
 echo Press Enter for your usual repository, then type Y once.
 set "PYTHONDONTWRITEBYTECODE=1"
 where py >nul 2>nul

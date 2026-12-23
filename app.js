@@ -1052,7 +1052,7 @@ function home() {
     ) +
     `<div class="hero summary-strip"><div><span>${E(x.name)}</span><strong>${x.closed ? '週期已封存' : t.collect === 0 && t.ship === 0 ? '目前沒有待收款或待出貨訂單' : '待收款 ' + t.collect + ' 筆，待出貨 ' + t.ship + ' 筆'}</strong></div><div class="actions">${btn('查看全部訂單 ' + icon('arrow'), 'nav', 'orders', 'hero-btn')}${x.closed ? '' : btn('建立商品', 'product-new', '', 'hero-secondary')}</div></div>` +
     `<div class="metrics">${metric('銷售營收', F(s.revenue), '含運費、扣除折扣', '', 'chart')}${metric('已收款', F(s.receipts), '實收款項', 'green', 'wallet')}${metric('應收帳款', F(s.receivable), u.length + ' 位客戶待收', 'red', 'clock')}${metric('收支結餘', F(s.net), '銷售收入 − 已登記支出', s.net < 0 ? 'red' : 'green', 'chart')}</div>` +
-    `<section class="panel task-panel"><div class="panel-top"><h2>營運待辦</h2></div><div class="task-grid">${actionTile('待收款', t.collect, '未收／部分收款', 'wallet', 'task-orders', 'collect', 'warm')}${actionTile('待出貨', t.ship, '尚未出貨訂單', 'truck', 'task-orders', 'ship')}</div></section>` +
+    `<section class="panel task-panel"><div class="panel-top"><h2>營運待辦</h2></div><div class="task-grid">${actionTile('待收款', t.collect, '未收／部分收款', 'wallet', 'task-orders', 'collect', 'warm')}${actionTile('待出貨', t.ship, '未出貨／部分交付', 'truck', 'task-orders', 'ship')}</div></section>` +
     inventoryOverview(x) +
     `<div class="grid2">${salesTrend(x)}<section class="panel"><div class="panel-top"><div><h2>收款進度</h2><p class="muted">有效訂單的累計收款</p></div>${badge(Math.round(ratio) + '%')}</div><div class="receipt-value">${F(s.receipts)} <span>/ ${F(s.revenue)}</span></div><div class="bar big"><span style="width:${ratio}%"></span></div>${
       u.length
@@ -1216,7 +1216,7 @@ function orderTable(rows, full = true) {
     ['日期', '客戶／品項', '訂單金額', '已收', '未收', '收款／出貨', '操作'],
     rows.map(
       (o) =>
-        `<tr data-order-id="${E(o.id)}" data-search="${E([o.customerName, o.date, o.note, ...o.lines.map((l) => l.name)].join(' '))}" data-status="${E(M.status(o))}">${td(E(o.date) + '<div class="order-number">#' + E(o.id.slice(0, 8).toUpperCase()) + '</div>', 'order-date', '日期')}${td('<strong>' + E(o.customerName) + '</strong><div class="muted order-items">' + E(o.lines.map((l) => l.name + ' × ' + l.qty).join('、')) + '</div>', 'order-person', '客戶')}${td(F(M.total(o)), 'num order-amount', '總額')}${td(F(M.received(o)), 'num order-paid', '已收')}${td(o.canceled ? '—' : F(M.balance(o)), o.canceled ? 'num order-balance' : 'num red order-balance', '未收')}${td(stat(o) + ' <span class="ship-status">' + (o.canceled ? '' : E(o.fulfillment)) + '</span>', 'order-status', '狀態')}${td(btn('詳細', 'order-detail', o.id, 'small') + (full && !c().closed && !o.canceled && M.balance(o) > 0 ? btn('收款', 'payment-new', o.id, 'small primary') : '') + (full && !c().closed && !o.canceled && o.fulfillment === '未出貨' ? btn('出貨', 'fulfillment', o.id, 'small') : ''), 'order-actions')}</tr>`,
+        `<tr data-order-id="${E(o.id)}" data-search="${E([o.customerName, o.date, o.note, ...o.lines.map((l) => l.name)].join(' '))}" data-status="${E(M.status(o))}">${td(E(o.date) + '<div class="order-number">#' + E(o.id.slice(0, 8).toUpperCase()) + '</div>', 'order-date', '日期')}${td('<strong>' + E(o.customerName) + '</strong><div class="muted order-items">' + E(o.lines.map((l) => l.name + ' × ' + l.qty).join('、')) + '</div>', 'order-person', '客戶')}${td(F(M.total(o)), 'num order-amount', '總額')}${td(F(M.received(o)), 'num order-paid', '已收')}${td(o.canceled ? '—' : F(M.balance(o)), o.canceled ? 'num order-balance' : 'num red order-balance', '未收')}${td(stat(o) + ' <span class="ship-status">' + (o.canceled ? '' : E(M.deliveryStatus(o))) + '</span>' + (o.canceled ? '' : '<div class="muted delivery-list-progress">'+E(deliverySummary(o))+'</div>'), 'order-status', '狀態')}${td(btn('詳細', 'order-detail', o.id, 'small') + (full && !c().closed && !o.canceled && M.balance(o) > 0 ? btn('收款', 'payment-new', o.id, 'small primary') : '') + (full && !c().closed && !o.canceled && M.deliveryProgress(o).remaining > 0 ? btn('登記交付', 'delivery-new', o.id, 'small') : ''), 'order-actions')}</tr>`,
     ),
     'order-table mobile-cards',
   );
@@ -1242,7 +1242,7 @@ function orders() {
       .map(([v, n]) => opt(v, n))
       .join(
         '',
-      )}</select><select id="shipping-filter" aria-label="出貨狀態">${['all', '未出貨', '已出貨', '已交付'].map((t) => opt(t, t === 'all' ? '所有出貨狀態' : t)).join('')}</select></div><div class="filter dates"><label>起日<input type="date" id="from-date" aria-label="訂單開始日期"></label><label>迄日<input type="date" id="to-date" aria-label="訂單結束日期"></label>${btn('清除篩選', 'clear-filters', '', 'small ghost')}</div><div class="filter-bottom"><span id="result-count"></span><div class="actions">${btn('匯出篩選結果 CSV', 'export', 'filtered-orders', 'small')}${btn('匯出全部訂單 CSV', 'export', 'orders', 'small ghost')}</div></div></section><section class="panel list-panel">${x.orders.length ? orderTable([...x.orders].sort((a, b) => b.date.localeCompare(a.date))) : empty('尚無訂單', '建立第一筆銷售紀錄。', x.closed ? '' : btn('＋ 新增訂單', 'order-new', '', 'primary'))}<div id="filter-empty" hidden>${x.orders.length ? empty('沒有符合條件的訂單', '請調整搜尋、日期或收款狀態。', btn('清除篩選', 'clear-filters', '', 'small')) : ''}</div></section>`
+      )}</select><select id="shipping-filter" aria-label="出貨狀態">${['all', 'pending', '未出貨', '部分交付', '已出貨', '已交付'].map((t) => opt(t, t === 'all' ? '所有出貨／交付狀態' : t === 'pending' ? '待出貨／部分交付' : t)).join('')}</select></div><div class="filter dates"><label>起日<input type="date" id="from-date" aria-label="訂單開始日期"></label><label>迄日<input type="date" id="to-date" aria-label="訂單結束日期"></label>${btn('清除篩選', 'clear-filters', '', 'small ghost')}</div><div class="filter-bottom"><span id="result-count"></span><div class="actions">${btn('匯出篩選結果 CSV', 'export', 'filtered-orders', 'small')}${btn('匯出全部訂單 CSV', 'export', 'orders', 'small ghost')}${btn('匯出交付紀錄 CSV', 'export', 'deliveries', 'small ghost')}</div></div></section><section class="panel list-panel">${x.orders.length ? orderTable([...x.orders].sort((a, b) => b.date.localeCompare(a.date))) : empty('尚無訂單', '建立第一筆銷售紀錄。', x.closed ? '' : btn('＋ 新增訂單', 'order-new', '', 'primary'))}<div id="filter-empty" hidden>${x.orders.length ? empty('沒有符合條件的訂單', '請調整搜尋、日期或收款狀態。', btn('清除篩選', 'clear-filters', '', 'small')) : ''}</div></section>`
   );
 }
 function customers() {
@@ -1313,7 +1313,7 @@ function finance() {
    .map(([k, v]) => `<div class="rowline"><span>${k}</span><strong>${F(v)}</strong></div>`)
    .join(
      '',
-   )}<p class="muted">收支結餘包含尚未收款的訂單。實收扣支出則以已收款減總支出，包含週期後收款。</p><h3>報表匯出</h3><div class="actions">${['summary', 'products', 'customers', 'orders', 'lines', 'payments', 'expenses'].map((id, i) => btn(['收支表 CSV', '商品銷售 CSV', '客戶帳款 CSV', '訂單 CSV', '品項 CSV', '收款 CSV', '支出 CSV'][i], 'export', id, 'small')).join('')}</div></section></div>
+   )}<p class="muted">收支結餘包含尚未收款的訂單。實收扣支出則以已收款減總支出，包含週期後收款。</p><h3>報表匯出</h3><div class="actions">${['summary', 'products', 'customers', 'orders', 'lines', 'payments', 'deliveries', 'expenses'].map((id, i) => btn(['收支表 CSV', '商品銷售 CSV', '客戶帳款 CSV', '訂單 CSV', '品項 CSV', '收款 CSV', '交付紀錄 CSV', '支出 CSV'][i], 'export', id, 'small')).join('')}</div></section></div>
  <section class="panel"><h2>商品銷售分析</h2><p class="muted">以下品項收入不分攤整單折扣及運費。</p>${
    pr.length
      ? table(
@@ -1855,7 +1855,7 @@ function orderModal(id, customerId = '') {
       };
   let form = modal(
     id ? '編輯訂單' : '新增銷售訂單',
-    `<div class="form-grid">${field('訂單日期', textInput('date', draft.date, 'date', `min="${x.start}" max="${x.end}" required`))}${field('客戶', `<select name="customerId" required>${opt('', '請選擇客戶', !draft.customerId)}${x.customers.map((u) => opt(u.id, u.name + ' · ' + (u.phone || u.id.slice(0, 8)), u.id === draft.customerId)).join('')}${opt('__new', '＋ 快速新增客戶')}</select>`)}<div class="full" id="new-client" hidden>${field('新客戶名稱', textInput('customerName', '', 'text', 'maxlength="100"'))}${field('電話／LINE', textInput('phone', '', 'text', 'maxlength="100"'))}</div>${field('價格類別', select('tier', x.tiers, draft.tier))}${field('出貨狀態', select('fulfillment', ['未出貨', '已出貨', '已交付'], draft.fulfillment))}<div class="full"><div class="panel-top"><h3>銷售品項</h3><button type="button" id="add-line" class="small">＋ 加入商品</button></div><div id="lines"></div><div class="muted">成交單價與組合組成會保留快照；單價可手動調整。</div><div id="stock-warning" class="notice stock-warning" hidden aria-live="polite"></div></div>${field('整單折扣', money('discount', draft.discount))}<div class="full shipping-box"><h3>訂單運費</h3><div class="form-grid">${field('運費方式', `<select name="shippingMode">${opt('none', '無運費／自取', M.shippingMode(draft) === 'none')}${opt('buyer', '客人自付運費', M.shippingMode(draft) === 'buyer')}${opt('free', '免運（賣方負擔）', M.shippingMode(draft) === 'free')}</select>`)}<label id="shipping-amount-box"><span id="shipping-amount-label">運費金額</span>${money('shippingAmount', M.shippingExpense(draft))}</label></div><p id="shipping-help" class="muted"></p><div id="shipping-preview" class="shipping-preview" aria-live="polite"></div>${legacyShippingNote(draft)}</div>${!old ? `<div class="full payment-box"><h3>初次收款（選填）</h3><div class="form-grid">${field('本次已收金額', money('initialPaid', 0))}${field('付款方式', select('initialMethod', ['現金', '轉帳', 'LINE Pay', '信用卡', '其他'], '轉帳'))}</div><p class="muted">填 0 表示稍後收款；此筆收款日期為今天。</p></div>` : ''}${field('備註', area('note', draft.note), 'full')}<div class="full totals" id="order-total"></div></div>`,
+    `<div class="form-grid">${field('訂單日期', textInput('date', draft.date, 'date', `min="${x.start}" max="${x.end}" required`))}${field('客戶', `<select name="customerId" required>${opt('', '請選擇客戶', !draft.customerId)}${x.customers.map((u) => opt(u.id, u.name + ' · ' + (u.phone || u.id.slice(0, 8)), u.id === draft.customerId)).join('')}${opt('__new', '＋ 快速新增客戶')}</select>`)}<div class="full" id="new-client" hidden>${field('新客戶名稱', textInput('customerName', '', 'text', 'maxlength="100"'))}${field('電話／LINE', textInput('phone', '', 'text', 'maxlength="100"'))}</div>${field('價格類別', select('tier', x.tiers, draft.tier))}${M.hasDeliveries(draft) ? field('出貨／交付狀態', '<input value="'+E(M.deliveryStatus(draft))+'（由交付紀錄計算）" readonly>') : field('出貨狀態', select('fulfillment', ['未出貨', '已出貨', '已交付'], draft.fulfillment))}<div class="full"><div class="panel-top"><h3>銷售品項</h3><button type="button" id="add-line" class="small">＋ 加入商品</button></div><div id="lines"></div><div class="muted">成交單價與組合組成會保留快照；單價可手動調整。</div><div id="stock-warning" class="notice stock-warning" hidden aria-live="polite"></div></div>${field('整單折扣', money('discount', draft.discount))}<div class="full shipping-box"><h3>訂單運費</h3><div class="form-grid">${field('運費方式', `<select name="shippingMode">${opt('none', '無運費／自取', M.shippingMode(draft) === 'none')}${opt('buyer', '客人自付運費', M.shippingMode(draft) === 'buyer')}${opt('free', '免運（賣方負擔）', M.shippingMode(draft) === 'free')}</select>`)}<label id="shipping-amount-box"><span id="shipping-amount-label">運費金額</span>${money('shippingAmount', M.shippingExpense(draft))}</label></div><p id="shipping-help" class="muted"></p><div id="shipping-preview" class="shipping-preview" aria-live="polite"></div>${legacyShippingNote(draft)}</div>${!old ? `<div class="full payment-box"><h3>初次收款（選填）</h3><div class="form-grid">${field('本次已收金額', money('initialPaid', 0))}${field('付款方式', select('initialMethod', ['現金', '轉帳', 'LINE Pay', '信用卡', '其他'], '轉帳'))}</div><p class="muted">填 0 表示稍後收款；此筆收款日期為今天。</p></div>` : ''}${field('備註', area('note', draft.note), 'full')}<div class="full totals" id="order-total"></div></div>`,
     async (fd, form) => {
       let lines = readLines(true);
       let cid = val(fd, 'customerId'),
@@ -1881,13 +1881,13 @@ function orderModal(id, customerId = '') {
         lines,
         discount: M.cents(val(fd, 'discount')),
         ...readShipping(true),
-        fulfillment: val(fd, 'fulfillment'),
+        fulfillment: M.hasDeliveries(draft) ? draft.fulfillment : val(fd, 'fulfillment'),
         note: val(fd, 'note'),
       };
       if (
         old &&
         old.customerId !== obj.customerId &&
-        !confirm('變更客戶後，新客戶有效分享會顯示本訂單及歷次收款。確認移轉？')
+        !confirm('變更客戶後，新客戶有效分享會顯示本訂單、歷次收款及交付紀錄。確認移轉？')
       )
         throw Error('已取消移轉');
       if (!old) {
@@ -1901,6 +1901,7 @@ function orderModal(id, customerId = '') {
             note: '新增訂單時收款',
           });
       }
+      obj=M.reconcileDeliveries(obj);
       if (obj.discount > M.linesSum(obj)) throw Error('折扣不得大於品項銷售額');
       if (M.received(obj) > M.total(obj)) throw Error('修改後金額不得低於已收款；請先調整收款');
       confirmStock(x,lines,old?.lines||[]);
@@ -2050,16 +2051,67 @@ function orderModal(id, customerId = '') {
   else addLine();
   recalc();
 }
+function deliverySummary(o) {
+  const p=M.deliveryProgress(o);
+  return '已交付 '+p.delivered+' / '+p.ordered+' · 未交付 '+p.remaining;
+}
+function deliverySection(o, closed) {
+  const p=M.deliveryProgress(o), rows=M.deliveryProducts(o), canEdit=!closed&&!o.canceled;
+  const list=(o.deliveries||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
+  const itemLabel=productId=>{
+    const r=rows.find(r=>r.productId===productId);
+    return r ? r.name+' '+r.unit : '商品';
+  };
+  return `<section class="delivery-section"><div class="panel-top"><h3>分批取貨／交付</h3>${badge(M.deliveryStatus(o),M.deliveryStatus(o)==='部分交付'?'warn':'')}</div>
+    <div class="delivery-totals"><div><span>訂購數量</span><strong>${p.ordered}</strong></div><div><span>已交付</span><strong>${p.delivered}</strong></div><div><span>未交付</span><strong>${p.remaining}</strong></div></div>
+    <progress class="delivery-progress" value="${p.delivered}" max="${p.ordered}" aria-label="交付進度"></progress>
+    <div class="delivery-products">${rows.map(r=>`<div class="delivery-product"><div><strong>${E(r.name)}</strong><small>${E(r.unit)}</small></div><span>已交付 <b>${r.delivered} / ${r.ordered}</b><br>未交付 <b>${r.remaining}</b></span></div>`).join('')}</div>
+    ${o.canceled?'<p class="muted">已取消訂單不接受交付登記。</p>':!M.hasDeliveries(o)&&o.fulfillment==='已交付'?'<p class="muted">整單已交付（未登記分批日期）。保留原狀態；如狀態有誤，請先更改出貨狀態再補登。</p>':''}
+    <div class="panel-top"><h4>歷次交付紀錄</h4>${canEdit&&p.remaining>0?btn('＋ 登記交付','delivery-new',o.id,'primary small'):''}</div>
+    ${list.length?list.map(b=>`<div class="delivery-batch"><div><strong>${E(b.date)}</strong><div>${b.items.map(i=>E(itemLabel(i.productId))+' × '+i.qty).join('、')}</div>${b.note?`<small class="muted">${E(b.note)}</small>`:''}</div>${canEdit?`<div class="actions">${btn('編輯','delivery-edit',o.id+'|'+b.id,'small')}${btn('移除','delivery-delete',o.id+'|'+b.id,'small danger ghost')}</div>`:''}</div>`).join(''):'<p class="muted">尚無分批交付紀錄。</p>'}
+    <p class="muted">按實際交付日期登記；此處不會重複扣庫存，也不會變更訂單或收款金額。</p></section>`;
+}
+function deliveryModal(id,batchId='') {
+  const x=writable(),o=find(x.orders,id);
+  if(!o||o.canceled) throw Error('此訂單不可登記交付');
+  const old=batchId?(o.deliveries||[]).find(b=>b.id===batchId):null;
+  if(batchId&&!old) throw Error('交付紀錄不存在');
+  if(!old&&M.deliveryProgress(o).remaining<=0) throw Error('此訂單已全部交付');
+  const rows=M.deliveryProducts(o,old?.id||null);
+  const qtyFor=r=>old?.items.find(i=>i.productId===r.productId)?.qty||0;
+  modal(old?'編輯交付紀錄':'登記交付',
+    `<p class="notice">${E(o.customerName)} · ${E(deliverySummary(o))}</p>
+    <div class="form-grid">${field('實際交付日期',textInput('date',old?.date||M.today(),'date',`required min="${E(o.date)}" max="${M.today()}"`),'full')}
+    <div class="full delivery-entry-grid">${rows.map((r,i)=>`<div class="delivery-entry"><div><strong>${E(r.name)} ${E(r.unit)}</strong><div class="muted">其他批次已交付 ${r.delivered} / ${r.ordered} · 本批最多 ${r.remaining}</div></div>${field('本次交付數量',textInput('deliveryQty'+i,qtyFor(r),'number',`min="0" max="${Math.min(r.remaining,1000000)}" step="1" inputmode="numeric"`))}</div>`).join('')}</div>
+    ${field('內部備註（選填）',area('note',old?.note||''),'full')}</div>
+    <p class="muted">未交付的商品填 0。至少登記一項，交付日可在營運週期結束後。</p>`,
+    async fd=>{
+      const date=val(fd,'date');
+      if(!date||date<o.date||date>M.today()) throw Error('請輸入訂單日期至今天之間的實際交付日期');
+      const items=rows.map((r,i)=>{
+        const raw=val(fd,'deliveryQty'+i),qty=raw===''?0:M.quantity(raw);
+        if(qty>r.remaining) throw Error(r.name+' 本次交付不可超過 '+r.remaining);
+        return {productId:r.productId,qty};
+      }).filter(i=>i.qty>0);
+      if(!items.length) throw Error('至少一項商品的交付數量須大於 0');
+      const batch={id:old?.id||M.uid(),date,items,note:val(fd,'note')};
+      await commit((s,w)=>{
+        const i=w.orders.findIndex(a=>a.id===id);
+        w.orders[i]=M.saveDelivery(w.orders[i],batch);
+      });
+      orderDetail(id);
+    },old?'儲存交付紀錄':'登記交付');
+}
 function orderDetail(id) {
   let x = requireCycle(),
     o = find(x.orders, id);
   if (!o) throw Error('訂單不存在');
   modal(
     '訂單詳細 · #' + E(o.id.slice(0, 8).toUpperCase()),
-    `<div class="rowline"><div><strong>${E(o.customerName)}</strong><div class="muted">${E(o.date)} · ${E(o.tier)} · ${E(o.fulfillment)}</div></div>${stat(o)}</div>${table(
+    `<div class="rowline"><div><strong>${E(o.customerName)}</strong><div class="muted">${E(o.date)} · ${E(o.tier)} · ${E(M.deliveryStatus(o))}</div></div>${stat(o)}</div>${table(
       ['商品', '數量', '成交單價', '小計'],
       o.lines.map((l) => tr(td(E(l.name)+(l.components?.length?'<div class="muted line-components">每組：'+E(componentText(x,l.components))+'</div>':'')), td(l.qty), td(F(l.price)), td(F(M.lineRevenue(l))))),
-    )}<div class="rowline"><span>折扣</span><strong>${F(o.discount)}</strong></div><div class="rowline"><span>運費方式</span><strong>${E(M.shippingLabel(o))}</strong></div><div class="rowline"><span>收取運費／運費支出</span><strong>${F(o.shipping)}／${F(M.shippingExpense(o))}</strong></div>${legacyShippingNote(o)}<div class="totals"><span>應收 ${F(M.total(o))}</span><span>已收 ${F(M.received(o))}</span><span>未收 ${F(M.balance(o))}</span></div><p class="muted">備註：${E(o.note || '—')}</p><h3>收款記錄</h3>${
+    )}<div class="rowline"><span>折扣</span><strong>${F(o.discount)}</strong></div><div class="rowline"><span>運費方式</span><strong>${E(M.shippingLabel(o))}</strong></div><div class="rowline"><span>收取運費／運費支出</span><strong>${F(o.shipping)}／${F(M.shippingExpense(o))}</strong></div>${legacyShippingNote(o)}<div class="totals"><span>應收 ${F(M.total(o))}</span><span>已收 ${F(M.received(o))}</span><span>未收 ${F(M.balance(o))}</span></div><p class="muted">備註：${E(o.note || '—')}</p>${deliverySection(o,x.closed)}<h3>收款記錄</h3>${
       o.payments.length
         ? table(
             ['日期', '方式', '金額', '備註', '操作'],
@@ -2076,7 +2128,7 @@ function orderDetail(id) {
             ),
           )
         : empty('尚未登記收款')
-    }${x.closed ? '' : !o.canceled ? `<div class="actions">${btn('編輯訂單', 'order-edit', id)}${M.balance(o) > 0 ? btn('新增收款', 'payment-new', id, 'primary') : ''}${btn('更改出貨狀態', 'fulfillment', id)}${btn('取消訂單', 'order-cancel', id, 'danger')}</div>` : btn('恢復訂單', 'order-reactivate', id)}`,
+    }${x.closed ? '' : !o.canceled ? `<div class="actions">${btn('編輯訂單', 'order-edit', id)}${M.balance(o) > 0 ? btn('新增收款', 'payment-new', id, 'primary') : ''}${M.hasDeliveries(o)?'':btn('更改出貨狀態', 'fulfillment', id)}${btn('取消訂單', 'order-cancel', id, 'danger')}</div>` : btn('恢復訂單', 'order-reactivate', id)}`,
     null,
   );
 }
@@ -2203,6 +2255,7 @@ function exportCSV(kind) {
         '未收',
         '收款狀態',
         '出貨',
+        '訂購數量','已交付數量','未交付數量',
         '備註',
         '是否取消',
       ],
@@ -2221,7 +2274,10 @@ function exportCSV(kind) {
         d(M.received(o)),
         d(M.balance(o)),
         M.status(o),
-        o.fulfillment,
+        M.deliveryStatus(o),
+        M.deliveryProgress(o).ordered,
+        o.canceled?'':M.deliveryProgress(o).delivered,
+        o.canceled?'':M.deliveryProgress(o).remaining,
         o.note,
         o.canceled ? '是' : '否',
       ]),
@@ -2241,6 +2297,13 @@ function exportCSV(kind) {
           componentText(x,l.components),
         ]),
       ),
+    ],
+    deliveries: [
+      ['訂單ID','客戶','交付紀錄ID','實際交付日期','商品','規格','交付數量','內部備註'],
+      ...a.flatMap(o=>(o.deliveries||[]).flatMap(b=>b.items.map(i=>{
+        const l=o.lines.find(l=>l.productId===i.productId);
+        return [o.id,o.customerName,b.id,b.date,l.name,l.unit,i.qty,b.note];
+      }))),
     ],
     payments: [
       ['訂單ID', '收款日期', '客戶', '方式', '金額', '備註'],
@@ -2390,7 +2453,7 @@ async function runAction(a, id) {
     case 'task-orders':
       go('orders');
       if (id === 'collect') orderFilter = 'collect';
-      else shippingFilter = '未出貨';
+      else shippingFilter = 'pending';
       render();
       break;
     case 'task-products':
@@ -2523,6 +2586,7 @@ async function runAction(a, id) {
       break;
     case 'order-cancel':
       writable();
+      if (M.hasDeliveries(find(x.orders,id))) throw Error('已有實際交付紀錄，請先確認退回或修正交付紀錄');
       if (find(x.orders, id).payments.length)
         throw Error('已有收款記錄，請先確認退款／修正並移除收款紀錄');
       if (confirm('取消此訂單？將排除在營收及庫存計算之外，仍保留紀錄。'))
@@ -2540,6 +2604,7 @@ async function runAction(a, id) {
     case 'fulfillment': {
       writable();
       let o = find(x.orders, id);
+      if(!o||o.canceled||M.hasDeliveries(o)) throw Error('分批交付狀態由交付紀錄自動計算，請修正交付紀錄');
       modal(
         '更新出貨狀態',
         field('狀態', select('fulfillment', ['未出貨', '已出貨', '已交付'], o.fulfillment)),
@@ -2548,6 +2613,26 @@ async function runAction(a, id) {
           orderDetail(id);
         },
       );
+      break;
+    }
+    case 'delivery-new':
+      deliveryModal(id);
+      break;
+    case 'delivery-edit': {
+      const [oid,bid]=id.split('|');
+      deliveryModal(oid,bid);
+      break;
+    }
+    case 'delivery-delete': {
+      writable();
+      const [oid,bid]=id.split('|');
+      if(confirm('移除此筆交付紀錄？僅更正交付進度，不代表實際退貨，亦不變更庫存或收款。')) {
+        await commit((s,w)=>{
+          const i=w.orders.findIndex(o=>o.id===oid);
+          w.orders[i]=M.removeDelivery(w.orders[i],bid);
+        });
+        orderDetail(oid);
+      }
       break;
     }
     case 'payment-new':

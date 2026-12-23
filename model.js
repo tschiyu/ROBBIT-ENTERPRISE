@@ -1,4 +1,4 @@
-export const VERSION = '2.7.1',
+export const VERSION = '2.8.0',
   SCHEMA = 1;
 export const uid = () => crypto.randomUUID();
 export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
@@ -93,6 +93,96 @@ export const balance = (o) => total(o) - received(o);
 export const status = (o) =>
   o.canceled ? '已取消' : balance(o) === 0 ? '已收清' : received(o) > 0 ? '部分收款' : '未收款';
 export const activeOrders = (c) => c.orders.filter((o) => !o.canceled);
+// Deliveries are optional schema-1 order metadata. Stock and revenue remain
+// based on ordered quantities; handover never consumes the same stock twice.
+export const hasDeliveries = o => Array.isArray(o.deliveries) && o.deliveries.length > 0;
+export function deliveryProducts(o, excludeId = null) {
+  const grouped = new Map();
+  for (const l of o.lines) {
+    if (!grouped.has(l.productId)) grouped.set(l.productId, {
+      productId: l.productId, name: l.name, unit: l.unit, ordered: 0, delivered: 0
+    });
+    grouped.get(l.productId).ordered += l.qty;
+  }
+  if (hasDeliveries(o)) {
+    for (const batch of o.deliveries)
+      if (batch.id !== excludeId)
+        for (const item of batch.items) {
+          const row = grouped.get(item.productId);
+          if (row) row.delivered += item.qty;
+        }
+  } else if (o.fulfillment === '已交付') {
+    // Legacy whole-order completion has no known individual dates.
+    for (const row of grouped.values()) row.delivered = row.ordered;
+  }
+  return [...grouped.values()].map(r=>({...r,remaining:r.ordered-r.delivered}));
+}
+export function deliveryProgress(o) {
+  const rows=deliveryProducts(o);
+  return rows.reduce((a,r)=>({ordered:a.ordered+r.ordered,delivered:a.delivered+r.delivered,
+    remaining:a.remaining+r.remaining}),{ordered:0,delivered:0,remaining:0});
+}
+export function deliveryStatus(o) {
+  if (!hasDeliveries(o)) return o.fulfillment;
+  const {ordered,delivered}=deliveryProgress(o);
+  return delivered===0?'未出貨':delivered===ordered?'已交付':'部分交付';
+}
+export const needsHandover = o => !o.canceled && ['未出貨','部分交付'].includes(deliveryStatus(o));
+// Assert records against aggregate quantities per product, not against the
+// order total alone. Duplicate lines for one SKU are intentionally combined.
+export function validateDeliveries(o) {
+  if (o.deliveries === undefined) {
+    check(o.fulfillment !== '部分交付','部分交付必須有分批紀錄');
+    return o;
+  }
+  check(records(o.deliveries) && o.deliveries.length > 0 && o.deliveries.length <= 10000 &&
+    !o.canceled,'交付紀錄格式或取消狀態');
+  const ordered=new Map();
+  for (const l of o.lines) ordered.set(l.productId,(ordered.get(l.productId)||0)+l.qty);
+  const used=new Map();
+  for (const b of o.deliveries) {
+    check(date(b.date) && b.date>=o.date && str(b.note) && Array.isArray(b.items) &&
+      b.items.length>0 && b.items.length<=1000,'交付日期或品項（不得早於訂單日期）');
+    const unique=new Set();
+    for (const i of b.items) {
+      check(i && ordered.has(i.productId) && !unique.has(i.productId) && qty(i.qty) && i.qty>0,
+        '交付商品或數量');
+      unique.add(i.productId);
+      const n=(used.get(i.productId)||0)+i.qty;
+      check(n<=ordered.get(i.productId),'已交付數量超過訂購數量；請先修正交付紀錄');
+      used.set(i.productId,n);
+    }
+  }
+  check(o.fulfillment===deliveryStatus(o),'交付狀態與分批紀錄不符');
+  return o;
+}
+// Pure updates make invalid edits non-destructive, and retain all other fields.
+export function reconcileDeliveries(o) {
+  const next={...o};
+  if (hasDeliveries(next)) next.fulfillment=deliveryStatus(next);
+  return validateDeliveries(next);
+}
+export function saveDelivery(o,batch) {
+  if (!o || o.canceled || (!hasDeliveries(o) && o.fulfillment==='已交付'))
+    throw Error('此訂單已取消或已整單交付，請先確認原出貨狀態');
+  const deliveries=structuredClone(o.deliveries||[]);
+  const ix=deliveries.findIndex(b=>b.id===batch.id);
+  if (ix<0) deliveries.push(structuredClone(batch));
+  else deliveries[ix]=structuredClone(batch);
+  // Validate the exact new records before committing to storage.
+  return reconcileDeliveries({...o,deliveries});
+}
+export function removeDelivery(o,batchId) {
+  if (!o || o.canceled || !hasDeliveries(o) || !o.deliveries.some(b=>b.id===batchId))
+    throw Error('交付紀錄不存在或不可修改');
+  const next={...o,deliveries:o.deliveries.filter(b=>b.id!==batchId)};
+  if (!next.deliveries.length) {
+    delete next.deliveries;
+    next.fulfillment='未出貨';
+  }
+  return reconcileDeliveries(next);
+}
+
 // Inventory is scoped to a product in its current cycle. Legacy stock was
 // total supplied, not remaining. Read it as a virtual opening receipt.
 export function inventory(c, p) {
@@ -421,7 +511,7 @@ export function validate(s) {
           nonempty(o.customerName) &&
           nonempty(o.tier) &&
           str(o.note) &&
-          ['未出貨', '已出貨', '已交付'].includes(o.fulfillment) &&
+          ['未出貨', '已出貨', '部分交付', '已交付'].includes(o.fulfillment) &&
           typeof o.canceled === 'boolean' &&
           amount(o.discount) &&
           amount(o.shipping) &&
@@ -446,6 +536,7 @@ export function validate(s) {
             Number.isSafeInteger(l.qty * l.price),
           '訂單品項',
         );
+      validateDeliveries(o);
       for (const p of o.payments)
         check(
           date(p.date) && amount(p.amount) && p.amount > 0 && nonempty(p.method) && str(p.note),
@@ -512,7 +603,7 @@ export function orderMatch(
       .includes(q) &&
     (payment === 'all' ||
       (payment === 'collect' ? !o.canceled && balance(o) > 0 : status(o) === payment)) &&
-    (shipping === 'all' || (!o.canceled && o.fulfillment === shipping)) &&
+    (shipping === 'all' || (shipping === 'pending' ? needsHandover(o) : !o.canceled && deliveryStatus(o) === shipping)) &&
     (!dateFrom || o.date >= dateFrom) &&
     (!dateTo || o.date <= dateTo)
   );
@@ -521,7 +612,7 @@ export function tasks(c) {
   const orders = activeOrders(c);
   return {
     collect: orders.filter((o) => balance(o) > 0).length,
-    ship: orders.filter((o) => o.fulfillment === '未出貨').length,
+    ship: orders.filter(needsHandover).length,
   };
 }
 export function demoCycle() {

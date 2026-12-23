@@ -294,3 +294,26 @@ test('V2.7.1 interval change is wired once at app startup, saves without opening
   const third=boot();
   assert.equal(vm.runInContext('presenceRefreshSeconds',third.ctx),30);
 });
+
+test('V2.8.0 delivery detail, entry, customer progress and safe note exclusion', () => {
+  const c=M.demoCycle(), o=c.orders[0];
+  o.fulfillment='未出貨';o.lines=[{...o.lines[0],qty:30}];
+  const b={id:'batch-1',date:o.date,note:'<hidden note>',items:[{productId:o.lines[0].productId,qty:4}]};
+  const next=M.saveDelivery(o,b);
+  const ctx=context();ctx.order=next;
+  const section=vm.runInContext(funcs+'\ndeliverySection(order,false)',ctx);
+  assert.match(section,/部分交付/);
+  assert.match(section,/26/);
+  assert.match(section,/&lt;hidden note&gt;/);
+  assert.match(section,/data-act="delivery-edit"/);
+  assert.doesNotMatch(vm.runInContext('deliverySection(order,true)',ctx),/data-act="delivery-new"|data-act="delivery-edit"/);
+  const customer=readFileSync(new URL('../customer.js',import.meta.url),'utf8');
+  const helper=customer.slice(customer.indexOf('const app ='),customer.indexOf('for (const event'));
+  const view={...next,deliveryProgress:[{name:'禮盒',unit:'組',ordered:30,delivered:4}],deliveries:[{date:o.date,note:'SECRET',items:[{name:'禮盒',unit:'組',qty:4}]}]};
+  ctx.view=view;
+  // Customer helper has its own lexical scope.
+  const receipt=vm.runInContext('(()=>{'+helper+';return handover(view)})()',ctx);
+  assert.match(receipt,/歷次交付紀錄/);
+  assert.match(receipt,/26/);
+  assert.doesNotMatch(receipt,/SECRET|data-act=/);
+});

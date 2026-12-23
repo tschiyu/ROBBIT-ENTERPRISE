@@ -18,6 +18,12 @@ def run(db):
     book["cycles"].append(other)
     c["orders"][1]["lines"][0]["name"] = "wrong-recipient"
     c["orders"][0]["payments"] = [dict(amount=2500, date=c["end"], method="轉帳", note="SECRET")]
+    o=c["orders"][0]
+    o["lines"]=[dict(o["lines"][0],qty=30)]
+    pid=o["lines"][0]["productId"]
+    o["fulfillment"]="部分交付"
+    o["deliveries"]=[dict(id="SECRET BATCH "+str(i),date=o["date"],note="SECRET DELIVERY NOTE",
+        items=[dict(productId=pid,qty=n)]) for i,n in enumerate([4,16])]
     c["orders"][0]["future"] = "SECRET FIELD"
     c["orders"][0]["lines"][0]["internal"] = "SECRET"
     c["orders"][4]["canceled"] = True
@@ -106,12 +112,25 @@ def run(db):
         "shipping",
         "lines",
         "payments",
+        "deliveryProgress",
+        "deliveries",
     }
     assert set(order["lines"][0]) == {"name", "unit", "qty", "price"}
     assert set(order["payments"][0]) == {"date", "amount", "method"}
+    assert order["deliveryProgress"]==[dict(name=o["lines"][0]["name"],unit=o["lines"][0]["unit"],ordered=30,delivered=20)]
+    assert [b["items"][0]["qty"] for b in order["deliveries"]]==[4,16]
+    assert all(set(b)=={"date","items"} and set(b["items"][0])=={"name","unit","qty"} for b in order["deliveries"])
+    assert not any(b["deliveries"] for b in two["orders"])
+    o["deliveries"].append(dict(id="SECRET BATCH 3",date=o["date"],note="SECRET",items=[dict(productId=pid,qty=10)]))
+    o["fulfillment"]="已交付"
     c["orders"][0]["payments"][0]["amount"] = 3500
     assert len(save(1)["links"]) == 2
     assert view(x)["orders"][0]["payments"][0]["amount"] == 3500
+    assert view(x)["orders"][0]["deliveryProgress"][0]["delivered"]==30
+    assert view(x)["orders"][0]["fulfillment"]=="已交付"
+    for role in ("anon","authenticated"):
+        db(f"set role {role};select robbit_private.delivery_view('{{}}'::jsonb);","permission denied")
+    print("PASS V2.8.0 customer delivery projection and private note/ID isolation.")
     issue(a, z, 2)
     assert not view(x) and view(z)
     call(db, "rb_revoke", {"p_id": grant["id"]}, fail="LINK_CHANGED")
@@ -281,7 +300,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temp:
         old=Path(temp)
         migrations=ROOT/"supabase/migrations"
-        for f in sorted(migrations.glob("*.sql"))[:2]: shutil.copyfile(f,old/f.name)
+        for f in sorted(migrations.glob("*.sql"))[:3]: shutil.copyfile(f,old/f.name)
         with database(old) as db:
             ledger=sample()
             assert ledger["cycles"][0]["products"][0]["stock"] is not None
@@ -290,11 +309,25 @@ if __name__ == "__main__":
             snapshot=call(db,"rb_backup",dict(p_label="old inventory",p_rev=1))
             before=call(db,"rb_open")
             log=db(transaction(ADMIN))
-            assert log.count("Already applied:")==2 and "Staged: 20261218000100_presence.sql" in log
-            assert db(transaction(ADMIN)).count("Already applied:")==3
+            assert log.count("Already applied:")==4 and "Staged: 20261223000100_deliveries.sql" in log
+            assert db(transaction(ADMIN)).count("Already applied:")==4
             assert call(db,"rb_open")==before and call(db,"rb_snapshot",dict(p_id=snapshot))==ledger
             assert call(db,"rb_presence",dict(p_session="00000000-0000-4000-8000-000000009000",p_online=True))["members"][0]["online"]
-            print("PASS populated V2.4.x database -> V2.5.0: two immutable migrations, one new migration, identical book and snapshot.")
+            print("PASS populated V2.7.1 database -> V2.8.0: three immutable migrations, one new migration, identical book and snapshot.")
+
+    with tempfile.TemporaryDirectory() as temp:
+        old=Path(temp)
+        for f in sorted(migrations.glob("*.sql"))[:2]:
+            shutil.copyfile(f,old/f.name)
+        with database(old) as db:
+            ledger=sample()
+            call(db,"rb_open")
+            call(db,"rb_save",dict(p_data=ledger,p_rev=0,p_restore=False))
+            before=call(db,"rb_open")
+            log=db(transaction(ADMIN))
+            assert log.count("Already applied:")==2 and "Staged: 20261218000100_presence.sql" in log and "Staged: 20261223000100_deliveries.sql" in log
+            assert call(db,"rb_open")==before
+            print("PASS legacy V2.4.x -> V2.8.0: both pending migrations, original book retained.")
 
     with database() as db:
         ledger=sample()
@@ -303,6 +336,6 @@ if __name__ == "__main__":
         assert call(db,"rb_save",dict(p_data=ledger,p_rev=0,p_restore=False))["revision"]==1
         snapshot=call(db,"rb_backup",dict(p_label="V2.5.0 original",p_rev=1))
         before=call(db,"rb_open")
-        assert db(transaction(ADMIN)).count("Already applied:")==3
+        assert db(transaction(ADMIN)).count("Already applied:")==4
         assert call(db,"rb_open")==before and call(db,"rb_snapshot",dict(p_id=snapshot))==ledger
-        print("PASS V2.5.0 -> V2.6.0: three immutable migrations, original book and snapshot unchanged until explicit conversion.")
+        print("PASS V2.8.0: four immutable migrations, original book and snapshot unchanged until explicit conversion.")

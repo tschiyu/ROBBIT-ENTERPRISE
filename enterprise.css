@@ -1197,3 +1197,35 @@ button.inventory-manage {width:100%; margin-bottom:7px;}
 .history-delta{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;padding:7px 0;border-bottom:1px solid #d8e1d6}
 .history-delta:last-child{border-bottom:0}
 .history-delta strong{grid-column:1/-1}
+
+/* V2.8 order-level and item-level handover progress */
+.delivery-list-progress{font-size:.78rem;line-height:1.4;margin-top:.25rem;white-space:normal}
+.delivery-section{border:1px solid var(--line,#d8e3db);border-radius:14px;padding:14px;margin:16px 0;min-width:0}
+.delivery-section h3,.delivery-section h4{margin:0}
+.delivery-section .panel-top{margin-bottom:10px;flex-wrap:wrap}
+.delivery-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.delivery-totals>div{padding:10px 8px;background:#f1f6f2;border-radius:9px;display:grid;gap:4px}
+.delivery-totals span{font-size:.78rem;color:#49665a}
+.delivery-totals strong{font-size:1.25rem;color:#174936;overflow-wrap:anywhere}
+.delivery-progress{width:100%;height:10px;accent-color:#23664e;display:block;margin:8px 0 12px}
+.delivery-products{margin-bottom:16px}
+.delivery-product,.delivery-batch,.delivery-entry{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #e2e9e4;padding:9px 0;min-width:0;overflow-wrap:anywhere}
+.delivery-product>div,.delivery-batch>div:first-child,.delivery-entry>div{min-width:0}
+.delivery-product small,.delivery-batch small{display:block}
+.delivery-product>span{font-size:.82rem;flex-shrink:0;text-align:right;color:#466458}
+.delivery-batch{align-items:flex-start}
+.delivery-batch .actions{flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+.delivery-entry label{width:122px;flex-shrink:0}
+.delivery-entry input{width:100%;min-width:0}
+.delivery-entry-grid{min-width:0}
+@media(max-width:420px){
+ .delivery-section{padding:10px}
+ .delivery-batch{flex-wrap:wrap}
+ .delivery-entry{align-items:flex-start}
+ .delivery-entry label{width:100px}
+ .delivery-totals>div{padding:8px 5px}
+ .delivery-totals strong{font-size:1.05rem}
+}
+.viewer .delivery-section .rowline{gap:8px;align-items:flex-start}
+.viewer .delivery-section .rowline>span,.viewer .delivery-section .rowline>strong{min-width:0;overflow-wrap:anywhere;white-space:normal}
+.viewer .delivery-section .rowline>strong{text-align:right}

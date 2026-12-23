@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>ROBBIT ENTERPRISE V2.7.1 使用者操作手冊</title>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>ROBBIT ENTERPRISE V2.8.0 使用者操作手冊</title>
 <style>
 body{font-family:sans-serif;font-size:12pt;color:#203f34;line-height:1.45;margin:0}
 h1{font-size:24pt;color:#174838;margin:0 0 8pt;line-height:1.22}
@@ -17,13 +17,13 @@ td,th{padding:6pt;border:1px solid #d5e2d9;text-align:left;vertical-align:top}
 section{page-break-after:always}
 </style></head><body>
 <section data-ch="開始使用"><h1>營運管理操作手冊</h1>
-<p class="lead">ROBBIT ENTERPRISE V2.7.1　｜　管理者及客戶</p>
+<p class="lead">ROBBIT ENTERPRISE V2.8.0　｜　管理者及客戶</p>
 <div class="figure"><img src="shot:dashboard" style="width:465pt"></div>
 <p class="caption">營運總覽：從此處進入訂單、庫存、收款與商品管理。</p>
 <table width="100%"><tr><th>日常營運</th><th>帳務及帳號</th></tr>
 <tr><td>02　登入與導覽<br>03　營運週期<br>04　商品與照片<br>05　庫存與進貨<br>06　建立組合商品<br><b>07　修正既有訂單組成</b><br>08　核對組合庫存</td>
 <td>09　建立／修改訂單<br>10　收款、出貨與取消<br>11　運費與支出<br>12　客戶與分享<br>13　客戶查帳<br>14　財務與匯出<br>15　保存、備份與還原</td></tr>
-<tr><td>16　手機及本機使用<br>17　共同管理者</td><td>18　密碼與維持登入<br><b>19　管理者在線狀態</b><br>20　常見問題</td></tr></table>
+<tr><td>16　手機及本機使用<br>17　共同管理者</td><td>18　密碼與維持登入<br><b>19　管理者在線狀態</b><br><b>20　分批取貨／交付</b><br>21　常見問題</td></tr></table>
 <p class="tip">本手冊只說明 App 操作，不包含系統安裝與技術設定。畫面使用測試資料；未改動的介面沿用前版示例，新功能用操作圖解說明。</p>
 </section>
 <section data-ch="開始使用"><h1>登入與導覽</h1><p class="lead">完成登入後，在同一帳本中管理商品、訂單、客戶與收支。</p>
@@ -50,7 +50,7 @@ section{page-break-after:always}
 <tr><td>古早味花生糖 × 1<br>五香花生 × 1<br>麻辣花生 × 1</td><td>古早味花生糖 × 1<br>原味豌豆酥 × 1<br>養生黑豆 × 1</td></tr></table>
 <div class="figure"><img src="shot:bundle-cards" style="width:250pt"></div><p class="caption">商品卡顯示組成與可組合數。</p>
 <p class="tip">組合有獨立售價，不另登記整盒庫存。不能包含自身或其他組合。被組合／歷史訂單引用的單品不能刪除。</p></section>
-<section data-ch="組合商品｜本版重點"><h1>修正既有訂單的組成</h1><p class="lead">商品組成填錯、或商品已改正但舊訂單仍扣到錯誤成分時，請使用這個功能。</p>
+<section data-ch="組合商品｜修正組成"><h1>修正既有訂單的組成</h1><p class="lead">商品組成填錯、或商品已改正但舊訂單仍扣到錯誤成分時，請使用這個功能。</p>
 <div class="path">商品 → 編輯禮盒 → 確認正確組成 → 套用至既有訂單</div>
 <h2>選擇套用範圍</h2><table width="100%"><tr><th>選項</th><th>適用時機</th></tr>
 <tr><td>僅新訂單<br>（保留既有組成）</td><td>日後更換配方時使用，已成交組成不變。既有組合預設此選項。</td></tr>
@@ -79,7 +79,7 @@ section{page-break-after:always}
 <section data-ch="訂單管理"><h1>收款、出貨及取消訂單</h1><p class="path">總覽 → 待收款／待出貨　或　訂單 → 查看訂單</p>
 <div class="figure"><img src="shot:orders" style="width:450pt"></div><p class="caption">訂單清單可按客戶、收款狀態、出貨狀態與日期篩選。</p>
 <div class="figure"><img src="shot:payment" style="width:290pt"></div><p class="caption">收款表單：日期、金額、方式與備註。</p>
-<ol><li>進入訂單詳情，按登記收款；可分多次收款，不超過未收金額。</li><li>更新出貨狀態（未出貨、已出貨、已交付）。</li><li>取消訂單前須先處理已收款。取消不列營收及庫存用量，恢復會重新計入。</li></ol></section>
+<ol><li>進入訂單詳情，按登記收款；可分多次收款，不超過未收金額。</li><li>整單出貨可更新狀態；分批取貨請按「登記交付」（第 20 頁），由實際數量自動更新狀態。</li><li>取消前須先確認交付及退款，並更正相關紀錄。取消不列營收及庫存用量，恢復會重新計入。</li></ol></section>
 <section data-ch="帳務管理"><h1>訂單運費與實際支出</h1><p class="path">新增／編輯訂單 → 訂單運費　｜　財務 → 新增費用</p>
 <div class="figure"><img src="shot:shipping-buyer" style="width:440pt"></div>
 <div class="figure"><img src="shot:shipping-free" style="width:440pt"></div>
@@ -91,12 +91,12 @@ section{page-break-after:always}
 <ol><li>新增客戶並確認價格類別。選擇正確客戶的分享，確認有效期限。</li><li>建立後將專屬連結與查閱碼分開傳給客戶；原碼不會再次顯示。</li><li>連結誤傳或過期可撤銷或重新發行。客戶僅能唯讀本人訂單及還款。</li></ol></section>
 <section data-ch="客戶使用"><h1>客戶如何查詢訂單及還款</h1><p class="lead">只需要管理者傳送的專屬連結與查閱碼，不必申請帳號。</p>
 <div class="figure"><img src="shot:statement" style="width:220pt"></div><p class="caption">輸入查閱碼後，查看客戶本人對帳單。</p>
-<ol><li>點開連結，輸入查閱碼並確認。</li><li>查看應收、已付款、未付款、商品數量及出貨狀態，往下查閱歷次還款。</li><li>商家更新資料後，按重新整理。若畫面鎖定、連結失效或碼錯誤，請聯絡商家。</li></ol>
+<ol><li>點開連結，輸入查閱碼並確認。</li><li>查看應收、已付款、未付款、商品數量及出貨狀態，往下查閱分批交付（日期、數量、剩餘）及歷次還款。</li><li>商家更新資料後，按重新整理。若畫面鎖定、連結失效或碼錯誤，請聯絡商家。</li></ol>
 <p class="tip">請勿轉傳查閱連結及查閱碼。客戶沒有編輯權限，也看不到其他客戶、成本、支出或庫存資料。</p></section>
 <section data-ch="帳務管理"><h1>財務報表及 CSV 匯出</h1><p class="path">財務 → 新增費用／列印・PDF／匯出報表</p>
 <div class="figure"><img src="shot:finance" style="width:460pt"></div><p class="caption">財務報表與本期收支明細。</p>
 <table width="100%"><tr><th>指標</th><th>說明</th></tr><tr><td>收入</td><td>有效訂單銷售額扣折扣，加收取運費</td></tr><tr><td>支出</td><td>訂單實際運費與另外登記的費用</td></tr><tr><td>收支結餘</td><td>收入 − 支出；與實收扣支出不同</td></tr><tr><td>未收帳款</td><td>有效訂單應收總額 − 已收金額</td></tr></table>
-<p>財務頁可匯出收支、商品銷售、客戶帳款、訂單、品項、收款及支出 CSV。商品頁的「匯出商品資料」包含組成、單售用量、組合用量及在庫。</p></section>
+<p>財務頁可匯出收支、商品銷售、客戶帳款、訂單、品項、收款、交付紀錄及支出 CSV。商品頁的「匯出商品資料」包含組成、單售用量、組合用量及在庫。</p></section>
 <section data-ch="資料保存"><h1>保存、備份及還原</h1><p class="path">上方磁碟片　或　更多 → 備份</p>
 <div class="figure"><img src="shot:save-top" style="width:465pt"></div><p class="caption">右上方磁碟片與「?」。</p>
 <div class="figure"><img src="shot:snapshots" style="width:460pt"></div><p class="caption">雲端快照清單。</p>
@@ -117,10 +117,22 @@ section{page-break-after:always}
 <tr><td>管理者 A（你）</td><td style="color:#235b46">● 在線</td></tr>
 <tr><td>管理者 B</td><td style="color:#235b46">● 在線</td></tr>
 <tr><td colspan="2" style="color:#597064">最近確認：2026/12/20 19:00:00</td></tr></table>
-<p class="caption">V2.7.1 操作圖解（示意資料）。實際名單顯示管理者姓名與 Email。</p>
+<p class="caption">V2.8.0 操作圖解（示意資料）。實際名單顯示管理者姓名與 Email。</p>
 <ol><li>點「自動更新間隔」，選 <b>10、15、30 或 60 秒</b>。預設 30 秒；選擇後立即更新，並記住此瀏覽器的設定；重新開啟、修改密碼或登出後仍會保留。</li><li>需要馬上確認時，按「立即更新」。等更新完成，查看最近確認時間。</li><li>離開管理者頁後停止定時更新名單；返回頁面時重新確認。其他管理者的更新間隔不受影響。</li></ol>
 <h2>如何判斷在線？</h2><p>前景 App 每 30 秒送出在線訊號；90 秒未收到訊號即視為離線。同帳號多分頁只計一人。直接關掉 App 或退到背景，離線顯示可能會延遲。</p>
 <p class="tip">「在線狀態暫未確認」不等於沒有人在線。先確認連線，再按立即更新。多人在線時先協調再修改；在線不是編輯鎖，更新名單不會重新整理帳本。</p></section>
+<section data-ch="訂單管理｜分批取貨"><h1>一筆訂單，分多次取貨</h1>
+<p class="path">訂單 → 登記交付　或　詳細 → 分批取貨／交付</p>
+<p>客戶訂購 30 組禮盒，分三天領取。建立一筆 30 組的訂單即可，不需拆單。</p>
+<table width="100%"><tr><th>訂購</th><th>已交付</th><th>未交付</th></tr><tr><td><b>30</b> 組</td><td><b>4</b> 組</td><td><b>26</b> 組</td></tr><tr><td colspan="3" style="background-color:#e5efe6;color:#19503e">交付進度：4 / 30　│　部分交付</td></tr></table>
+<p class="caption">第一天取貨後的訂單詳情示意。</p>
+<table width="100%"><tr><th>實際交付日期</th><th>本次</th><th>累計</th><th>未交付</th></tr>
+<tr><td>12/24</td><td>4</td><td>4</td><td>26</td></tr>
+<tr><td>12/26</td><td>16</td><td>20</td><td>10</td></tr>
+<tr><td>12/28</td><td>10</td><td>30</td><td>0</td></tr>
+<tr><td colspan="4" class="num">全部 30 組已交付完成</td></tr></table>
+<ol><li>按「登記交付」，選實際交付日期並填本次數量。多種商品可分別填；沒有取的商品填 0。</li><li>按「登記交付」保存。後續每次取貨重複此操作，系統自動計算已交付／未交付與狀態。</li><li>需更正時，在歷次交付紀錄按「編輯」或「移除」。已交付數量不得高於訂購量。</li><li>客戶專屬對帳頁可查看本人交付日期及進度；管理者可匯出交付紀錄 CSV。</li></ol>
+<p class="tip">分批取貨只改交付進度，不再次扣庫存或新增收入與收款。已有明細不能直接覆寫出貨狀態。舊整單已交付沒有日期時，保留已交付狀態；需要補登請先核對並改狀態。</p></section>
 <section data-ch="常見問題"><h1>遇到問題，先這樣處理</h1><table width="100%"><tr><th>狀況</th><th>操作方式</th></tr>
 <tr><td>商品設定正確，但組合用量仍錯</td><td>商品編輯 → 套用範圍 → 全部既有訂單（含已設定組成）；確認預覽並儲存（第 7 頁）。重新匯出核對。</td></tr>
 <tr><td>在庫數量不符</td><td>核對進貨批次、單售與組合品項。取消訂單不計入；未收款、未出貨仍計入。確認目前營運週期。</td></tr>

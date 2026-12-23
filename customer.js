@@ -17,7 +17,7 @@ const money = (v) =>
 const stamp = (s) => new Date(s).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
 const sum = (a, f) => a.reduce((t, x) => t + f(x), 0);
 const header = `<header class="viewer-top"><img src="./assets/logo.webp" alt=""><strong>ROBBIT</strong><span>客戶對帳</span>
-<a href="./UserManual.pdf#page=14" target="_blank" rel="noopener noreferrer" class="help" aria-label="操作手冊">?</a></header>`;
+<a href="./UserManual.pdf#page=13" target="_blank" rel="noopener noreferrer" class="help" aria-label="操作手冊">?</a></header>`;
 let token = '',
   access = '',
   timer,
@@ -85,6 +85,20 @@ function receipt(o) {
 function line(label, value, cls = '') {
   return `<div class="rowline ${cls}"><span>${label}</span><strong>${value}</strong></div>`;
 }
+function handover(o) {
+  const rows=Array.isArray(o.deliveryProgress)?o.deliveryProgress:o.lines.map(l=>({
+    name:l.name,unit:l.unit,ordered:l.qty,delivered:o.fulfillment==='已交付'?l.qty:0
+  }));
+  const ordered=sum(rows,r=>r.ordered), delivered=sum(rows,r=>r.delivered);
+  const batches=Array.isArray(o.deliveries)?o.deliveries:[];
+  return `<section class="delivery-section"><h3>分批取貨／交付</h3>
+    <div class="delivery-totals"><div><span>訂購數量</span><strong>${ordered}</strong></div><div><span>已交付</span><strong>${delivered}</strong></div><div><span>未交付</span><strong>${ordered-delivered}</strong></div></div>
+    <progress class="delivery-progress" value="${delivered}" max="${ordered}" aria-label="交付進度"></progress>
+    ${rows.map(r=>line(E(r.name)+' '+E(r.unit),E(r.delivered)+' / '+E(r.ordered)+'　未交付 '+E(r.ordered-r.delivered))).join('')}
+    <h4>歷次交付紀錄</h4>
+    ${batches.map(b=>line(E(b.date),b.items.map(i=>E(i.name)+' '+E(i.unit)+' × '+E(i.qty)).join('、'))).join('')||'<p class="muted">尚無分批交付日期紀錄。</p>'}
+    </section>`;
+}
 function order(o) {
   return `<article class="panel receipt"><div class="panel-top"><div><h2>#${E(o.number)}</h2>
       <span class="muted">${E(o.date)}　·　${E(o.fulfillment)}</span></div>
@@ -92,7 +106,7 @@ function order(o) {
     ${o.lines.map((l) => line(`${E(l.name)} ${E(l.unit)}<small>${money(l.price)} × ${E(l.qty)}</small>`, money(l.price * l.qty))).join('')}
     ${line('折扣 / 運費', (o.discount ? '−' : '') + money(o.discount) + ' / ' + (o.shipping ? '+' : '') + money(o.shipping))}
     ${line('訂單合計', money(o.total), 'strong-line')}
-    <h3>還款紀錄</h3>
+    ${handover(o)}<h3>還款紀錄</h3>
     ${o.payments.map((p) => line(E(p.date) + '　' + E(p.method), money(p.amount), 'green')).join('') || '<p class="muted">尚無還款紀錄</p>'}
     <div class="totals"><span>已付 ${money(o.paid)}</span><span class="${o.due ? 'red' : 'green'}">未付 ${money(o.due)}</span></div></article>`;
 }

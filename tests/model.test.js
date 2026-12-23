@@ -409,3 +409,59 @@ test('history correction modes, quantity changes, multiple lines and no cross-cy
   assert.throws(()=>M.applyBundleHistory(c,b2.id,correct,'invalid'),/範圍/);
   assert.equal(M.stock(c,candy),7);
 });
+
+test('V2.8.0 30 gift boxes picked up 4 + 16 + 10 without changing inventory or accounting', () => {
+  const {cycle,p,o,s}=fixture();
+  o.lines[0].qty=30;
+  const before=M.summary(cycle), stock=M.stock(cycle,p), amounts=M.total(o);
+  let next=o;
+  for (const [i,n,total] of [[1,4,4],[2,16,20],[3,10,30]]) {
+    next=M.saveDelivery(next,{id:'batch-'+i,date:'2026-12-2'+i,items:[{productId:p.id,qty:n}],note:'內部'});
+    cycle.orders[0]=next;
+    assert.deepEqual(M.deliveryProgress(next),{ordered:30,delivered:total,remaining:30-total});
+    assert.equal(M.deliveryStatus(next),total===30?'已交付':'部分交付');
+    assert.equal(M.needsHandover(next),total<30);
+    assert.deepEqual(M.summary(cycle),before);
+    assert.equal(M.stock(cycle,p),stock);
+    assert.equal(M.total(next),amounts);
+    assert.equal(M.validate(s),s);
+  }
+  assert.deepEqual(M.validate(JSON.parse(JSON.stringify(s))),s);
+  assert.equal(M.hasDeliveries(o),false);
+  next=M.saveDelivery(next,{...next.deliveries[1],items:[{productId:p.id,qty:12}]});
+  assert.equal(M.deliveryProgress(next).remaining,4);
+  next=M.removeDelivery(next,'batch-3');
+  assert.equal(M.deliveryProgress(next).remaining,14);
+  next=M.removeDelivery(M.removeDelivery(next,'batch-1'),'batch-2');
+  assert.equal(next.fulfillment,'未出貨');
+  assert.equal(next.deliveries,undefined);
+});
+test('V2.8.0 aggregates duplicate lines, checks each SKU, and rejects invalid edits', () => {
+  const {cycle,p,o}=fixture(), other=M.template(cycle)[1];
+  cycle.products.push(other);
+  o.lines.push({...o.lines[0],qty:2},{...o.lines[0],productId:other.id,name:other.name,qty:20});
+  const batch={id:'a',date:o.date,items:[{productId:p.id,qty:5},{productId:other.id,qty:1}],note:''};
+  const updated=M.saveDelivery(o,batch);
+  assert.deepEqual(M.deliveryProducts(updated).map(r=>[r.ordered,r.delivered,r.remaining]),[[5,5,0],[20,1,19]]);
+  for(const bad of [
+    {...batch,id:'b',items:[{productId:p.id,qty:1}]},
+    {...batch,items:[{productId:p.id,qty:6}]},
+    {...batch,date:'2026-12-19'},
+    {...batch,items:[{productId:p.id,qty:1},{productId:p.id,qty:1}]},
+    {...batch,items:[{productId:p.id,qty:0}]},
+    {...batch,items:[{productId:'missing',qty:1}]}
+  ]) assert.throws(()=>M.saveDelivery(updated,bad));
+  assert.throws(()=>M.reconcileDeliveries({...updated,lines:[updated.lines[0],updated.lines[2]]}));
+  assert.throws(()=>M.validateDeliveries({...updated,canceled:true}));
+  assert.throws(()=>M.validateDeliveries({...updated,fulfillment:'未出貨'}));
+  assert.throws(()=>M.validateDeliveries({...updated,deliveries:[batch,batch]}));
+  assert.throws(()=>M.saveDelivery({...o,canceled:true},batch));
+  assert.equal(M.deliveryProgress(o).delivered,0);
+});
+test('V2.8.0 legacy whole-order statuses have no fabricated pickup dates', () => {
+  const {o}=fixture();
+  assert.deepEqual(M.deliveryProgress({...o,fulfillment:'已交付'}),{ordered:3,delivered:3,remaining:0});
+  assert.deepEqual(M.deliveryProgress({...o,fulfillment:'已出貨'}),{ordered:3,delivered:0,remaining:3});
+  assert.throws(()=>M.validateDeliveries({...o,fulfillment:'部分交付'}));
+  assert.throws(()=>M.saveDelivery({...o,fulfillment:'已交付'},{id:'a',date:o.date,items:[{productId:o.lines[0].productId,qty:1}],note:''}));
+});
