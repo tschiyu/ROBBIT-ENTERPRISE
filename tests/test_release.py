@@ -11,6 +11,35 @@ import check_api, migrate, update, release
 
 
 class Release(unittest.TestCase):
+    def test_migration_log_exact_states(self):
+        from testdb import assert_migration_log
+
+        names = tuple(Path(p).name for p in release.MIGRATIONS)
+        # Reproduce the V2.8.0 screenshot: 3 existing + 1 newly staged.
+        log = "\n".join([*(f"Already applied: {n}" for n in names[:3]),
+                         f"Staged: {names[3]}"])
+        self.assertEqual(log.count("Already applied:"), 3)
+        assert_migration_log(log, already=names[:3], staged=names[3:])
+        with self.assertRaisesRegex(AssertionError, "Unexpected migration log"):
+            assert_migration_log(log, already=names, staged=names[3:])
+        # Reject duplicate, missing, incorrect name, wrong status and order.
+        lines = log.splitlines()
+        for bad in ("\n".join(lines + [lines[-1]]),
+                    "\n".join(lines[1:]),
+                    log.replace(names[0], "wrong.sql"),
+                    log.replace("Staged:", "Already applied:"),
+                    "\n".join(reversed(lines))):
+            with self.subTest(log=bad):
+                with self.assertRaisesRegex(AssertionError, "Unexpected migration log"):
+                    assert_migration_log(bad, already=names[:3], staged=names[3:])
+        older = "\n".join([*(f"Already applied: {n}" for n in names[:2]),
+                            *(f"Staged: {n}" for n in names[2:])])
+        assert_migration_log(older, already=names[:2], staged=names[2:])
+        replay = "\n".join(f"Already applied: {n}" for n in names)
+        assert_migration_log(replay, already=names)
+        fresh = "\n".join(f"Staged: {n}" for n in names)
+        assert_migration_log(fresh, staged=names)
+
     def test_auth_diagnostics(self):
         from unittest.mock import MagicMock
 

@@ -1,6 +1,6 @@
 """Authority, customer isolation and migration regression tests against PostgreSQL."""
 
-from testdb import ADMIN, OTHER, call, database, sample, transaction
+from testdb import ADMIN, OTHER, call, database, sample, transaction, assert_migration_log
 from copy import deepcopy
 import json
 
@@ -297,37 +297,35 @@ if __name__ == "__main__":
     import tempfile, shutil
     from pathlib import Path
     from testdb import ROOT
-    with tempfile.TemporaryDirectory() as temp:
-        old=Path(temp)
-        migrations=ROOT/"supabase/migrations"
-        for f in sorted(migrations.glob("*.sql"))[:3]: shutil.copyfile(f,old/f.name)
-        with database(old) as db:
-            ledger=sample()
-            assert ledger["cycles"][0]["products"][0]["stock"] is not None
-            assert call(db,"rb_open")["meta"]["revision"]==0
-            assert call(db,"rb_save",dict(p_data=ledger,p_rev=0,p_restore=False))["revision"]==1
-            snapshot=call(db,"rb_backup",dict(p_label="old inventory",p_rev=1))
-            before=call(db,"rb_open")
-            log=db(transaction(ADMIN))
-            assert log.count("Already applied:")==4 and "Staged: 20261223000100_deliveries.sql" in log
-            assert db(transaction(ADMIN)).count("Already applied:")==4
-            assert call(db,"rb_open")==before and call(db,"rb_snapshot",dict(p_id=snapshot))==ledger
-            assert call(db,"rb_presence",dict(p_session="00000000-0000-4000-8000-000000009000",p_online=True))["members"][0]["online"]
-            print("PASS populated V2.7.1 database -> V2.8.0: three immutable migrations, one new migration, identical book and snapshot.")
-
-    with tempfile.TemporaryDirectory() as temp:
-        old=Path(temp)
-        for f in sorted(migrations.glob("*.sql"))[:2]:
-            shutil.copyfile(f,old/f.name)
-        with database(old) as db:
-            ledger=sample()
-            call(db,"rb_open")
-            call(db,"rb_save",dict(p_data=ledger,p_rev=0,p_restore=False))
-            before=call(db,"rb_open")
-            log=db(transaction(ADMIN))
-            assert log.count("Already applied:")==2 and "Staged: 20261218000100_presence.sql" in log and "Staged: 20261223000100_deliveries.sql" in log
-            assert call(db,"rb_open")==before
-            print("PASS legacy V2.4.x -> V2.8.0: both pending migrations, original book retained.")
+    migrations=ROOT/"supabase/migrations"
+    legacy_two=("20261217000100_ledger.sql", "20261217000200_team.sql")
+    legacy_three=legacy_two+("20261218000100_presence.sql",)
+    delivery="20261223000100_deliveries.sql"
+    current=legacy_three+(delivery,)
+    # The fixture prefixes are intentionally named, not sliced from a future release.
+    assert tuple(p.name for p in sorted(migrations.glob("*.sql")))==current
+    for prefix in (legacy_three, legacy_two):
+        pending=current[len(prefix):]
+        with tempfile.TemporaryDirectory() as temp:
+            old=Path(temp)
+            for name in prefix:
+                shutil.copyfile(migrations/name, old/name)
+            with database(old) as db:
+                ledger=sample()
+                assert ledger["cycles"][0]["products"][0]["stock"] is not None
+                assert call(db,"rb_open")["meta"]["revision"]==0
+                assert call(db,"rb_save",dict(p_data=ledger,p_rev=0,p_restore=False))["revision"]==1
+                snapshot=call(db,"rb_backup",dict(p_label="old inventory",p_rev=1))
+                before=call(db,"rb_open")
+                history=lambda: tuple(db("select name from robbit_meta.applied order by name;").splitlines())
+                assert history()==prefix
+                assert_migration_log(db(transaction(ADMIN)), already=prefix, staged=pending)
+                assert history()==current
+                assert_migration_log(db(transaction(ADMIN)), already=current)
+                assert call(db,"rb_open")==before and call(db,"rb_snapshot",dict(p_id=snapshot))==ledger
+                assert call(db,"rb_presence",dict(p_session="00000000-0000-4000-8000-000000009000",p_online=True))["members"][0]["online"]
+                source="V2.7.1" if prefix==legacy_three else "V2.4.x"
+                print(f"PASS populated {source} database -> V2.8.1: {len(prefix)} immutable migrations, {len(pending)} new migrations, identical book and snapshot.")
 
     with database() as db:
         ledger=sample()
@@ -336,6 +334,6 @@ if __name__ == "__main__":
         assert call(db,"rb_save",dict(p_data=ledger,p_rev=0,p_restore=False))["revision"]==1
         snapshot=call(db,"rb_backup",dict(p_label="V2.5.0 original",p_rev=1))
         before=call(db,"rb_open")
-        assert db(transaction(ADMIN)).count("Already applied:")==4
+        assert_migration_log(db(transaction(ADMIN)), already=current)
         assert call(db,"rb_open")==before and call(db,"rb_snapshot",dict(p_id=snapshot))==ledger
-        print("PASS V2.8.0: four immutable migrations, original book and snapshot unchanged until explicit conversion.")
+        print("PASS V2.8.1: four immutable migrations, original book and snapshot unchanged until explicit conversion.")

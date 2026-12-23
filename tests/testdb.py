@@ -12,6 +12,18 @@ ADMIN = "00000000-0000-4000-8000-000000000001"
 OTHER = "00000000-0000-4000-8000-000000000002"
 
 
+def assert_migration_log(log, *, already=(), staged=()):
+    """Require each migration's exact status, not a manually maintained count."""
+    expected = sorted(
+        [(name, f"Already applied: {name}") for name in already]
+        + [(name, f"Staged: {name}") for name in staged]
+    )
+    expected = [message for _, message in expected]
+    actual = [line.strip() for line in log.splitlines()
+              if line.strip().startswith(("Already applied:", "Staged:"))]
+    assert actual == expected, f"Unexpected migration log: expected {expected!r}; got {actual!r}"
+
+
 @contextmanager
 def database(migrations=ROOT / "supabase/migrations"):
     if os.environ.get("PGHOST") != "127.0.0.1":
@@ -54,8 +66,9 @@ def database(migrations=ROOT / "supabase/migrations"):
         insert into public.robbit_backups(user_id,label,data)
           values('{ADMIN}','既有快照','{{"schema":1,"active":null,"cycles":[]}}'),
                 ('{OTHER}','其他帳號','{{"schema":1,"active":null,"cycles":[]}}');""")
-        query(transaction(ADMIN,migrations))
-        assert "Already applied" in query(transaction(ADMIN,migrations))
+        names = tuple(p.name for p in sorted(migrations.glob("*.sql")))
+        assert_migration_log(query(transaction(ADMIN,migrations)), staged=names)
+        assert_migration_log(query(transaction(ADMIN,migrations)), already=names)
         query(transaction(OTHER,migrations), "Administrator mismatch")
         yield query
     finally:

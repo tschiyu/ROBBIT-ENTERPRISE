@@ -1,10 +1,10 @@
-# ROBBIT ENTERPRISE V2.8.0
+# ROBBIT ENTERPRISE V2.8.1
 
 適合年節預購、批發與零售的訂單及收款管理工具。電腦和手機共用正式帳本。店家可按週期管理商品、價格、客戶及收支，並把個別客戶的對帳單分享給本人查閱。
 
 [圖解操作手冊](UserManual.pdf) · [設定與進版](DEPLOYMENT.md) · [本版更新](RELEASE_NOTE.md) · [驗證結果](TEST_REPORT.md)
 
-**目前版本 V2.8.0** 新增訂單分批取貨／交付：同一訂單可按實際日期與各商品交付數量登記多次，隨時計算已交付與未交付數量、更新訂單狀態並同步客戶唯讀對帳。管理者在線自動／手動更新、共用帳本、庫存、組合商品、收付款、照片及備份均保留。
+**目前版本 V2.8.1** 修正 V2.8.0 的遷移測試誤判，保留訂單分批取貨／交付：同一訂單可按實際日期與各商品交付數量登記多次，隨時計算已交付與未交付數量、更新訂單狀態並同步客戶唯讀對帳。管理者在線自動／手動更新、共用帳本、庫存、組合商品、收付款、照片及備份均保留。
 
 ## 選擇使用方式
 
@@ -82,7 +82,7 @@
 D:\_GitHub_Owner_WorkSpace\_ROBBIT-ENTERPRISE_Github
 ```
 
-例行發布只需更新 GitHub。原資料庫與帳本可直接沿用；本版新增一份客戶交付紀錄唯讀投影 migration；既有三份 migration 完全保留，原帳本不重寫。如從更早版本升級，Actions 會自動套用尚未執行的 migration，無須手動進 Supabase 執行 SQL。Actions 使用 Ubuntu 24.04，先用 Python 3.12、Node.js 24、Playwright 1.56.0 和獨立的 PostgreSQL 16 驗證，再執行正式資料庫與網站部署。Windows 端不必安裝 Playwright。
+例行發布只需更新 GitHub。原資料庫與帳本可直接沿用；本版完整保留 V2.8.0 的四份 migration（含客戶交付紀錄唯讀投影），不新增 SQL、不重寫原帳本。如從更早版本升級，Actions 會自動套用尚未執行的 migration，無須手動進 Supabase 執行 SQL。Actions 使用 Ubuntu 24.04，先用 Python 3.12、Node.js 24、Playwright 1.56.0 和獨立的 PostgreSQL 16 驗證，再執行正式資料庫與網站部署。Windows 端不必安裝 Playwright。
 
 若測試失敗，請先查看 [部署故障處理](DEPLOYMENT.md#故障處理)。只更改 GitHub 設定時，可在 Actions 重新執行目前版本。若有新版工作流程，請用新版 ZIP 推送新提交。帳號、金鑰、方案、專案暫停與容量仍由服務管理者處理。
 
