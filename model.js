@@ -1,4 +1,4 @@
-export const VERSION = '2.8.1',
+export const VERSION = '2.9.0',
   SCHEMA = 1;
 export const uid = () => crypto.randomUUID();
 export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
@@ -371,6 +371,53 @@ export function productReport(c) {
       map.set(l.productId, r);
     }
   return [...map.values()].sort((a, b) => b.revenue - a.revenue);
+}
+// Aggregate all catalog products by stable product ID. Delivery/payment
+// states never filter this report; canceled orders are not active sales.
+// Bundle consumption uses each order's saved composition, not today's recipe.
+export function productOrderQuantities(c) {
+  const totals = new Map(c.products.map(p => [p.id, {
+    id:p.id, sku:p.sku, name:p.name, unit:p.unit, bundle:isBundle(p),
+    ordered:0, delivered:0, remaining:0, componentUsed:0, physicalDemand:isBundle(p)?null:0
+  }]));
+  const orders=activeOrders(c), demand=stockDemand(orders.flatMap(o=>o.lines));
+  for (const o of orders) {
+    for (const line of deliveryProducts(o)) {
+      const row=totals.get(line.productId);
+      row.ordered+=line.ordered;
+      row.delivered+=line.delivered;
+      row.remaining+=line.remaining;
+    }
+    for (const l of o.lines) for (const part of l.components||[]) {
+      const row=totals.get(part.productId);
+      row.componentUsed+=part.qty*l.qty;
+    }
+  }
+  for (const row of totals.values())
+    if (!row.bundle) row.physicalDemand=demand.get(row.id)||0;
+  return [...totals.values()];
+}
+export function productOrderQuantityRows(c) {
+  return [
+    ['SKU','商品','規格','商品類型','訂購量','已交付量','未交付量','組合成分需求量','單品備貨需求量'],
+    ...productOrderQuantities(c).map(r=>[
+      r.sku,r.name,r.unit,r.bundle?'組合商品':'單一商品',
+      r.ordered,r.delivered,r.remaining,r.componentUsed,r.physicalDemand??''
+    ])
+  ];
+}
+// The limit is a device display preference, never a ledger field.
+export const DEFAULT_HOT_RANK_LIMIT=5;
+export function hotRankLimit(value) {
+  if(value==='all') return 'all';
+  if(typeof value!=='string' && typeof value!=='number') return null;
+  if(!/^\d+$/.test(String(value))) return null;
+  const n=Number(value);
+  return Number.isInteger(n)&&n>=1&&n<=100000?n:null;
+}
+export function hotRank(c,limit=DEFAULT_HOT_RANK_LIMIT) {
+  const r=productReport(c), n=hotRankLimit(limit)??DEFAULT_HOT_RANK_LIMIT;
+  return n==='all'?r:r.slice(0,n);
 }
 export function customerReport(c) {
   let m = new Map();

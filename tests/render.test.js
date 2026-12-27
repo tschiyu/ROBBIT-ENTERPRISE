@@ -317,3 +317,48 @@ test('V2.8.0 delivery detail, entry, customer progress and safe note exclusion',
   assert.match(receipt,/26/);
   assert.doesNotMatch(receipt,/SECRET|data-act=/);
 });
+
+test('V2.9.0 quantity export is available on all four manager pages even in archived periods',()=>{
+  for(const p of ['home','products','orders','finance']){
+    const html=evalPage(p,true,true);
+    assert.match(html,/data-act="export" data-id="product-quantities"/,p);
+    assert.match(html,/匯出商品訂購量/,p);
+  }
+});
+
+test('V2.9.0 ranking count redraws, persists device preference, and quantity export ignores filters',()=>{
+  const saved=new Map(), downloads=[], start=raw.indexOf('const $ =');
+  const end=raw.lastIndexOf("if (config || !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname))");
+  function boot(){
+    const ctx=context(), handlers=new Map(), fields=new Map();
+    for(const id of ['#hot-rank-limit','#hot-rank-list','#hot-rank-status','#hot-rank-all'])
+      fields.set(id,{value:'',innerHTML:'',textContent:'',setAttribute(k,v){this[k]=v}});
+    fields.set('#dialog',{addEventListener(){}});
+    fields.set('#app',{});
+    Object.assign(ctx,{
+      document:{querySelector:k=>fields.get(k)||null,addEventListener:(kind,handler)=>handlers.set(kind,handler)},
+      window:{addEventListener(){}},
+      localStorage:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)},
+      S:{download:(...args)=>downloads.push(args)}
+    });
+    vm.runInContext(raw.slice(start,end),ctx);
+    vm.runInContext("const x=M.demoCycle();state={schema:1,active:x.id,cycles:[x]};page='home';const before=JSON.stringify(state);",ctx);
+    return {ctx,fields,change:handlers.get('change')};
+  }
+  const first=boot(), counts=()=>first.fields.get('#hot-rank-list').innerHTML.match(/hot-rank-row/g)?.length||0;
+  assert.match(vm.runInContext('hotRankPanel(x)',first.ctx),/value="5"/);
+  first.change({target:{id:'hot-rank-limit',value:'2'}});
+  assert.equal(counts(),2);
+  assert.equal(saved.get('robbit.sales.rankLimit'),'2');
+  vm.runInContext("setHotRankCount('all')",first.ctx);
+  assert.equal(counts(),7);
+  assert.equal(first.fields.get('#hot-rank-all')['aria-pressed'],'true');
+  assert.equal(saved.get('robbit.sales.rankLimit'),'all');
+  const second=boot();
+  assert.match(vm.runInContext('hotRankPanel(x)',second.ctx),/aria-pressed="true"/);
+  vm.runInContext("query='不存在';orderFilter='已取消';shippingFilter='已交付';exportCSV('product-quantities');",first.ctx);
+  assert.equal(downloads.length,1);
+  assert.ok(downloads[0][0].endsWith('_product-quantities.csv'));
+  assert.equal(downloads[0][1],vm.runInContext('M.csv(M.productOrderQuantityRows(x))',first.ctx));
+  assert.equal(vm.runInContext('JSON.stringify(state)===before',first.ctx),true);
+});

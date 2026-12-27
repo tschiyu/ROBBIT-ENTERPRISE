@@ -465,3 +465,61 @@ test('V2.8.0 legacy whole-order statuses have no fabricated pickup dates', () =>
   assert.throws(()=>M.validateDeliveries({...o,fulfillment:'部分交付'}));
   assert.throws(()=>M.saveDelivery({...o,fulfillment:'已交付'},{id:'a',date:o.date,items:[{productId:o.lines[0].productId,qty:1}],note:''}));
 });
+
+test('V2.9.0 complete product quantities across payment and handover statuses, snapshots and zero rows',()=>{
+  const {cycle,o}=fixture();
+  cycle.products=M.template(cycle);
+  const [candy,peanut,spicy,peas,beans,b1,b2]=cycle.products;
+  b1.components=[{productId:candy.id,qty:1},{productId:peanut.id,qty:1},{productId:spicy.id,qty:1}];
+  b2.components=[{productId:candy.id,qty:1},{productId:peas.id,qty:1},{productId:beans.id,qty:1}];
+  const line=(p,qty,components)=>({productId:p.id,name:p.name,unit:p.unit,qty,price:p.prices['零售價'],...(components?{components}: {})});
+  const order=(lines,fields={})=>({...o,id:M.uid(),discount:0,shipping:0,shippingCost:0,payments:[],lines,...fields});
+  const first=order([line(b2,30,b2.components),line(candy,2),line(candy,3)]);
+  first.deliveries=[{id:M.uid(),date:first.date,items:[{productId:b2.id,qty:4},{productId:candy.id,qty:2}],note:''},
+    {id:M.uid(),date:first.date,items:[{productId:b2.id,qty:16}],note:''}];
+  first.payments=[{id:M.uid(),date:first.date,method:'現金',amount:100,note:''}];
+  const second=order([line(b1,5,b1.components)],{fulfillment:'已交付'});
+  second.payments=[{id:M.uid(),date:second.date,method:'現金',amount:M.total(second),note:''}];
+  const third=order([line(peanut,8)],{fulfillment:'已出貨'});
+  const fourth=order([line(b2,100,b2.components),line(spicy,50)],{canceled:true});
+  const fifth=order([line(candy,1)],{fulfillment:'未出貨'});
+  const zero={...candy,id:M.uid(),sku:'ZERO',name:'零訂購品'};
+  cycle.products.push(zero);
+  cycle.orders=[first,second,third,fourth,fifth];
+  // Current recipe differs from snapshots; existing order requirements must not change.
+  b2.components=[{productId:candy.id,qty:2},{productId:peanut.id,qty:1}];
+  candy.name='花生糖（更名）';
+  const before=JSON.stringify(cycle), rows=M.productOrderQuantities(cycle);
+  const r=p=>rows.find(x=>x.id===p.id);
+  assert.equal(rows.length,8);
+  assert.equal(r(candy).name,candy.name);
+  assert.deepEqual([r(candy).ordered,r(candy).delivered,r(candy).remaining,r(candy).componentUsed,r(candy).physicalDemand],[6,2,4,35,41]);
+  assert.deepEqual([r(peanut).ordered,r(peanut).delivered,r(peanut).remaining,r(peanut).componentUsed,r(peanut).physicalDemand],[8,0,8,5,13]);
+  assert.equal(r(spicy).componentUsed,5);
+  assert.equal(r(peas).componentUsed,30);
+  assert.equal(r(beans).physicalDemand,30);
+  assert.deepEqual([r(b1).ordered,r(b1).delivered,r(b1).remaining,r(b1).physicalDemand],[5,5,0,null]);
+  assert.deepEqual([r(b2).ordered,r(b2).delivered,r(b2).remaining,r(b2).physicalDemand],[30,20,10,null]);
+  assert.deepEqual([r(zero).ordered,r(zero).delivered,r(zero).remaining,r(zero).physicalDemand],[0,0,0,0]);
+  assert.equal(M.status(first),'部分收款');
+  assert.equal(M.status(second),'已收清');
+  assert.equal(M.status(third),'未收款');
+  const csv=M.productOrderQuantityRows(cycle);
+  assert.equal(csv.length,9);
+  assert.deepEqual(csv[7].slice(4),[30,20,10,0,'']);
+  assert.equal(M.productOrderQuantityRows(M.newCycle('單獨週期','2026-01-01','2026-01-31')).length,1);
+  assert.equal(JSON.stringify(cycle),before);
+});
+
+test('V2.9.0 ranking count custom, all, default, bounds and revenue order',()=>{
+  const cycle=M.demoCycle(), before=JSON.stringify(cycle), all=M.productReport(cycle);
+  assert.equal(all.length,7);
+  assert.deepEqual(M.hotRank(cycle),all.slice(0,5));
+  assert.deepEqual(M.hotRank(cycle,'2'),all.slice(0,2));
+  for(const limit of [7,10,'all',100000]) assert.deepEqual(M.hotRank(cycle,limit),all);
+  for(const invalid of [null,'',0,-1,1.5,'2.5','bad',100001,Infinity]) {
+    assert.equal(M.hotRankLimit(invalid),null);
+    assert.deepEqual(M.hotRank(cycle,invalid),all.slice(0,5));
+  }
+  assert.equal(JSON.stringify(cycle),before);
+});

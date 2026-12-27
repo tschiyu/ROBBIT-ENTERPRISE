@@ -1,4 +1,4 @@
-const CACHE = 'robbit-v2.8.1';
+const CACHE = 'robbit-v2.9.0';
 const FILES = [
   './',
   './index.html',

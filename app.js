@@ -158,6 +158,27 @@ function readPresenceInterval() {
   } catch {}
   return 30;
 }
+const hotRankPreferenceKey='robbit.sales.rankLimit';
+function readHotRankLimit(){
+  try {return M.hotRankLimit(localStorage.getItem(hotRankPreferenceKey))??M.DEFAULT_HOT_RANK_LIMIT;} catch {return M.DEFAULT_HOT_RANK_LIMIT;}
+}
+let hotRankCount=readHotRankLimit();
+function setHotRankCount(value){
+  const normalized=M.hotRankLimit(value);
+  if(normalized===null) {
+    const input=$('#hot-rank-limit');
+    if(input) input.value=hotRankCount==='all'?'':String(hotRankCount);
+    notify('請輸入 1–100000 的整數，或選擇全部。');
+    return;
+  }
+  hotRankCount=normalized;
+  try {localStorage.setItem(hotRankPreferenceKey,String(hotRankCount));} catch {}
+  const x=c(),input=$('#hot-rank-limit'),list=$('#hot-rank-list'),status=$('#hot-rank-status'),all=$('#hot-rank-all');
+  if(x&&list) list.innerHTML=hotRankRows(x);
+  if(x&&status) status.textContent=hotRankStatus(x);
+  if(input) input.value=hotRankCount==='all'?'':String(hotRankCount);
+  if(all) all.setAttribute('aria-pressed',String(hotRankCount==='all'));
+}
 let presenceRefreshSeconds = readPresenceInterval(), presenceEpoch = 0, presenceViewRequest = null;
 function resetPresenceView() {
   presenceEpoch++;
@@ -1031,6 +1052,16 @@ function salesTrend(x) {
     max = Math.max(1, ...rows.map((r) => r.value));
   return `<section class="panel chart-panel"><div class="panel-top"><div><h2>每日銷售</h2><p class="muted">${rows.length ? '最近銷售日至多 14 天' : '尚無資料'} · 訂單營收</p></div>${badge('NT$')}</div>${rows.length ? `<div class="sales-chart" role="img" aria-label="${E(rows.map((r) => r.date + ' ' + F(r.value)).join('；'))}">${rows.map((r, i) => `<div class="chart-col" title="${E(r.date + ' ' + F(r.value))}"><div class="chart-track"><span class="chart-bar ${r.value ? 'has-sales' : ''}" style="height:${r.value ? Math.max(4, (r.value / max) * 100) : 2}%"></span></div><small>${i % 3 === 0 || i === rows.length - 1 ? E(r.date.slice(5).replace('-', '/')) : '&nbsp;'}</small></div>`).join('')}</div><div class="chart-foot"><span>區間銷售額</span><strong>${F(rows.reduce((t, r) => t + r.value, 0))}</strong></div>` : empty('尚無銷售紀錄')}</section>`;
 }
+function hotRankStatus(x){
+  return '顯示 '+M.hotRank(x,hotRankCount).length+' / '+M.productReport(x).length+' 項有銷售商品 · 依品項銷售額排序';
+}
+function hotRankRows(x){
+  const rows=M.hotRank(x,hotRankCount);
+  return rows.length?rows.map((t,i)=>`<div class="rowline hot-rank-row"><div class="rank">${i+1}</div><div class="hot-rank-name"><strong>${E(t.name)}</strong><div class="muted">${t.qty} 件</div><div class="bar"><span style="width:${rows[0].revenue?(t.revenue/rows[0].revenue)*100:0}%"></span></div></div><strong>${F(t.revenue)}</strong></div>`).join(''):empty('尚無銷售紀錄','新增訂單後即可查看熱銷排名。');
+}
+function hotRankPanel(x){
+  return `<section class="panel hot-rank-panel"><div class="panel-top"><h2>熱銷商品</h2>${btn('商品管理','nav','products','small ghost')}</div><div class="hot-rank-controls"><label for="hot-rank-limit">顯示前幾名</label><input id="hot-rank-limit" type="number" min="1" max="100000" step="1" inputmode="numeric" value="${hotRankCount==='all'?'':hotRankCount}" placeholder="全部"><button type="button" id="hot-rank-all" class="small" data-act="hot-rank-all" aria-pressed="${hotRankCount==='all'}">全部</button></div><p class="muted" id="hot-rank-status" aria-live="polite">${hotRankStatus(x)}</p><div id="hot-rank-list">${hotRankRows(x)}</div></section>`;
+}
 function home() {
   let x = c();
   if (!x)
@@ -1039,7 +1070,6 @@ function home() {
       `<section class="hero onboarding"><div><span class="eyebrow">ROBBIT ENTERPRISE</span><h2>開始你的第一個銷售活動</h2><p>建立週期、商品與價格，接著登記訂單及收款。</p><div class="actions">${btn(icon('plus') + ' 建立第一個週期', 'cycle-new', '', 'primary')}${btn('體驗示範週期', 'demo-new', '', 'outline')}</div></div><img src="assets/logo.webp" alt="ROBBIT 品牌 Logo"></section><div class="grid2"><section class="panel"><h2>第一次使用</h2><ol class="setup-list"><li>建立營運週期及期間</li><li>載入參考商品或自行建立商品</li><li>輸入價格、庫存與客戶</li><li>建立訂單並登記收款</li></ol></section><section class="panel"><h2>資料備份</h2><p class="muted">${cloud ? '可還原原有 JSON 或雲端快照。此操作會取代全部正式週期。' : '本機自動儲存，請定期下載 JSON。正式雲端版可分享對帳單。'}</p>${btn('前往備份管理', 'nav', 'settings')} ${cloud && legacyAvailable ? btn('下載此裝置舊資料', 'legacy') : ''}</section></div>`
     );
   let s = M.summary(x),
-    r = M.productReport(x),
     u = M.customerReport(x).filter((t) => t.unpaid > 0),
     ratio = s.revenue ? Math.min(100, (s.receipts / s.revenue) * 100) : 0,
     t = M.tasks(x);
@@ -1047,7 +1077,7 @@ function home() {
     heading(
       '營運總覽',
       E(x.start) + ' ～ ' + E(x.end) + '　·　' + s.orders + ' 筆訂單　·　' + s.units + ' 件商品',
-      btn('客戶對帳', 'nav', 'customers') +
+      btn('客戶對帳', 'nav', 'customers') + btn('匯出商品訂購量', 'export', 'product-quantities') +
         (x.closed ? '' : btn(icon('plus') + ' 新增訂單', 'order-new', '', 'primary')),
     ) +
     `<div class="hero summary-strip"><div><span>${E(x.name)}</span><strong>${x.closed ? '週期已封存' : t.collect === 0 && t.ship === 0 ? '目前沒有待收款或待出貨訂單' : '待收款 ' + t.collect + ' 筆，待出貨 ' + t.ship + ' 筆'}</strong></div><div class="actions">${btn('查看全部訂單 ' + icon('arrow'), 'nav', 'orders', 'hero-btn')}${x.closed ? '' : btn('建立商品', 'product-new', '', 'hero-secondary')}</div></div>` +
@@ -1065,17 +1095,7 @@ function home() {
             .join('')
         : empty('目前沒有待收款')
     }${btn('查看客戶帳款 ' + icon('arrow'), 'nav', 'customers', 'small ghost')}</section></div>` +
-    `<div class="grid2 bottom-grid"><section class="panel"><div class="panel-top"><h2>熱銷商品</h2>${btn('商品管理', 'nav', 'products', 'small ghost')}</div>${
-      r.length
-        ? r
-            .slice(0, 5)
-            .map(
-              (t, i) =>
-                `<div class="rowline"><div class="rank">${i + 1}</div><div style="flex:1"><strong>${E(t.name)}</strong><div class="muted">${t.qty} 件</div><div class="bar"><span style="width:${r[0].revenue ? (t.revenue / r[0].revenue) * 100 : 0}%"></span></div></div><strong>${F(t.revenue)}</strong></div>`,
-            )
-            .join('')
-        : empty('尚無銷售紀錄', '新增訂單後即可查看熱銷排名。')
-    }</section><section class="panel"><div class="panel-top"><h2>近期訂單</h2>${btn('全部訂單', 'nav', 'orders', 'small ghost')}</div>${
+    `<div class="grid2 bottom-grid">${hotRankPanel(x)}<section class="panel"><div class="panel-top"><h2>近期訂單</h2>${btn('全部訂單', 'nav', 'orders', 'small ghost')}</div>${
       x.orders.length
         ? [...x.orders]
             .sort((a, b) => b.date.localeCompare(a.date))
@@ -1194,7 +1214,7 @@ function products() {
       .map(([v, n]) => opt(v, n))
       .join(
         '',
-      )}</select></div><div class="filter-bottom"><span id="result-count"></span><div class="actions">${x.closed ? '' : btn('載入商品範本', 'template', '', 'small ghost')}${btn('匯出商品資料', 'export', 'catalog', 'small ghost')}${btn('匯出進貨紀錄','export','inventory','small ghost')}</div></div></section><div class="product-grid">${ps
+      )}</select></div><div class="filter-bottom"><span id="result-count"></span><div class="actions">${x.closed ? '' : btn('載入商品範本', 'template', '', 'small ghost')}${btn('匯出商品訂購量', 'export', 'product-quantities', 'small')}${btn('匯出商品資料', 'export', 'catalog', 'small ghost')}${btn('匯出進貨紀錄','export','inventory','small ghost')}</div></div></section><div class="product-grid">${ps
       .map((p) => {
         const n = M.stock(x, p),
           price = p.prices[x.tiers[0]];
@@ -1242,7 +1262,7 @@ function orders() {
       .map(([v, n]) => opt(v, n))
       .join(
         '',
-      )}</select><select id="shipping-filter" aria-label="出貨狀態">${['all', 'pending', '未出貨', '部分交付', '已出貨', '已交付'].map((t) => opt(t, t === 'all' ? '所有出貨／交付狀態' : t === 'pending' ? '待出貨／部分交付' : t)).join('')}</select></div><div class="filter dates"><label>起日<input type="date" id="from-date" aria-label="訂單開始日期"></label><label>迄日<input type="date" id="to-date" aria-label="訂單結束日期"></label>${btn('清除篩選', 'clear-filters', '', 'small ghost')}</div><div class="filter-bottom"><span id="result-count"></span><div class="actions">${btn('匯出篩選結果 CSV', 'export', 'filtered-orders', 'small')}${btn('匯出全部訂單 CSV', 'export', 'orders', 'small ghost')}${btn('匯出交付紀錄 CSV', 'export', 'deliveries', 'small ghost')}</div></div></section><section class="panel list-panel">${x.orders.length ? orderTable([...x.orders].sort((a, b) => b.date.localeCompare(a.date))) : empty('尚無訂單', '建立第一筆銷售紀錄。', x.closed ? '' : btn('＋ 新增訂單', 'order-new', '', 'primary'))}<div id="filter-empty" hidden>${x.orders.length ? empty('沒有符合條件的訂單', '請調整搜尋、日期或收款狀態。', btn('清除篩選', 'clear-filters', '', 'small')) : ''}</div></section>`
+      )}</select><select id="shipping-filter" aria-label="出貨狀態">${['all', 'pending', '未出貨', '部分交付', '已出貨', '已交付'].map((t) => opt(t, t === 'all' ? '所有出貨／交付狀態' : t === 'pending' ? '待出貨／部分交付' : t)).join('')}</select></div><div class="filter dates"><label>起日<input type="date" id="from-date" aria-label="訂單開始日期"></label><label>迄日<input type="date" id="to-date" aria-label="訂單結束日期"></label>${btn('清除篩選', 'clear-filters', '', 'small ghost')}</div><div class="filter-bottom"><span id="result-count"></span><div class="actions">${btn('匯出篩選結果 CSV', 'export', 'filtered-orders', 'small')}${btn('匯出全部訂單 CSV', 'export', 'orders', 'small ghost')}${btn('匯出商品訂購量', 'export', 'product-quantities', 'small')}${btn('匯出交付紀錄 CSV', 'export', 'deliveries', 'small ghost')}</div></div></section><section class="panel list-panel">${x.orders.length ? orderTable([...x.orders].sort((a, b) => b.date.localeCompare(a.date))) : empty('尚無訂單', '建立第一筆銷售紀錄。', x.closed ? '' : btn('＋ 新增訂單', 'order-new', '', 'primary'))}<div id="filter-empty" hidden>${x.orders.length ? empty('沒有符合條件的訂單', '請調整搜尋、日期或收款狀態。', btn('清除篩選', 'clear-filters', '', 'small')) : ''}</div></section>`
   );
 }
 function customers() {
@@ -1313,7 +1333,7 @@ function finance() {
    .map(([k, v]) => `<div class="rowline"><span>${k}</span><strong>${F(v)}</strong></div>`)
    .join(
      '',
-   )}<p class="muted">收支結餘包含尚未收款的訂單。實收扣支出則以已收款減總支出，包含週期後收款。</p><h3>報表匯出</h3><div class="actions">${['summary', 'products', 'customers', 'orders', 'lines', 'payments', 'deliveries', 'expenses'].map((id, i) => btn(['收支表 CSV', '商品銷售 CSV', '客戶帳款 CSV', '訂單 CSV', '品項 CSV', '收款 CSV', '交付紀錄 CSV', '支出 CSV'][i], 'export', id, 'small')).join('')}</div></section></div>
+   )}<p class="muted">收支結餘包含尚未收款的訂單。實收扣支出則以已收款減總支出，包含週期後收款。</p><h3>報表匯出</h3><div class="actions">${['summary', 'products', 'product-quantities', 'customers', 'orders', 'lines', 'payments', 'deliveries', 'expenses'].map((id, i) => btn(['收支表 CSV', '商品銷售 CSV', '匯出商品訂購量', '客戶帳款 CSV', '訂單 CSV', '品項 CSV', '收款 CSV', '交付紀錄 CSV', '支出 CSV'][i], 'export', id, 'small')).join('')}</div></section></div>
  <section class="panel"><h2>商品銷售分析</h2><p class="muted">以下品項收入不分攤整單折扣及運費。</p>${
    pr.length
      ? table(
@@ -2188,8 +2208,16 @@ function expenseModal(id) {
   );
 }
 function exportCSV(kind) {
-  let x = requireCycle(),
-    s = M.summary(x),
+  const x = requireCycle();
+  const downloadReport = rows => S.download(
+    'ROBBIT_' + x.name.replace(/[\\/:*?"<>|]/g, '_') + '_' + kind + '.csv',
+    M.csv(rows), 'text/csv;charset=utf-8',
+  );
+  if(kind==='product-quantities') {
+    downloadReport(M.productOrderQuantityRows(x));
+    return;
+  }
+  let s = M.summary(x),
     a = M.activeOrders(x),
     p = M.productReport(x),
     u = M.customerReport(x),
@@ -2340,11 +2368,7 @@ function exportCSV(kind) {
     );
     rr[kind] = [rr.orders[0], ...rr.orders.slice(1).filter((r) => ids.has(r[0]))];
   }
-  S.download(
-    'ROBBIT_' + x.name.replace(/[\\/:*?"<>|]/g, '_') + '_' + kind + '.csv',
-    M.csv(rr[kind]),
-    'text/csv;charset=utf-8',
-  );
+  downloadReport(rr[kind]);
 }
 async function localBackup() {
   const record = cloud ? await cloud.rpc('rb_open') : await S.load();
@@ -2407,6 +2431,9 @@ async function runAction(a, id) {
       break;
     case 'team-refresh':
       await loadTeam();
+      break;
+    case 'hot-rank-all':
+      if(page==='home'&&c()) setHotRankCount('all');
       break;
     case 'presence-refresh':
       await refreshPresenceNow();
@@ -2731,11 +2758,13 @@ document.addEventListener('click', (e) => {
       b.disabled = false;
     });
 });
-// The team panel may be rendered repeatedly. Register this once at app boot,
+// The team and dashboard panels may be rendered repeatedly. Register once at app boot,
 // independent of any product/photo dialog.
 document.addEventListener('change', (e) => {
   if (e.target.id === 'presence-interval' && cloud && page === 'team')
     setPresenceInterval(e.target.value);
+  if(e.target.id==='hot-rank-limit' && page==='home' && c())
+    setHotRankCount(e.target.value);
 });
 dialog.addEventListener('close', () => {
   if (!dialog.open) dialog.replaceChildren();

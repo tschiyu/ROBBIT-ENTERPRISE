@@ -1229,3 +1229,11 @@ button.inventory-manage {width:100%; margin-bottom:7px;}
 .viewer .delivery-section .rowline{gap:8px;align-items:flex-start}
 .viewer .delivery-section .rowline>span,.viewer .delivery-section .rowline>strong{min-width:0;overflow-wrap:anywhere;white-space:normal}
 .viewer .delivery-section .rowline>strong{text-align:right}
+
+/* V2.9: flexible, device-local bestseller count. */
+.hot-rank-controls{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;margin-bottom:.35rem}
+.hot-rank-controls label{font-size:.875rem;font-weight:600}
+.hot-rank-controls input{width:6rem;min-width:4.5rem;padding:.4rem .55rem}
+.hot-rank-controls button[aria-pressed="true"]{background:var(--accent-soft,#e7f0e3);color:var(--ink,#214535);border-color:var(--accent,#397552)}
+.hot-rank-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.hot-rank-panel #hot-rank-status{margin:.25rem 0 .5rem}
