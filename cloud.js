@@ -1,7 +1,9 @@
 // Auth requests are never cached. Only session.js persists a device renewal credential.
 const messages = {
   ADMIN_REQUIRED: '這個帳號沒有管理權限，請聯絡主管理者。',
-  OWNER_REQUIRED: '只有主管理者可以停用或恢復權限。',
+  OWNER_REQUIRED: '這項操作須由主管理者執行。',
+  BAD_INVITE: '邀請碼錯誤、已停用或已過期，請向主管理者確認。',
+  SCOPE_DENIED: '週期權限已變更或不足，請重新整理帳本。',
   REVIEW_CHANGED: '這筆申請已更新，請重新整理名單後確認。',
   IDENTITY_CHANGED: '信箱或帳號狀態已異動，無法核准。請先核對帳號。',
   email_not_confirmed: '信箱尚未驗證，請先點選信中的連結，或按「重寄驗證信」。',

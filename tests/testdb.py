@@ -77,6 +77,7 @@ def database(migrations=ROOT / "supabase/migrations"):
 
 RPC = {
     "rb_access": [],
+    "rb_scope": ["p_action","p_cycle","p_member","p_ticket","p_code"],
     "rb_team": [],
     "rb_presence": ["p_session", "p_online"],
     "rb_review": ["p_request", "p_action"],

@@ -236,25 +236,97 @@ def team_checks(db):
     ping(c,who=member)
     print("PASS presence: authenticated manager only, distinct users, leave scope, server expiry, no revision change.")
     fresh = call(db, "rb_open", who=member)
-    assert fresh["state"] == data and fresh["meta"]["revision"] == 1
-    data["cycles"][0]["name"] = "共同管理者更新"
-    assert call(db, "rb_save", dict(p_data=data, p_rev=1, p_restore=False), member)["revision"] == 2
-    assert call(db, "rb_open")["state"] == data
-    call(db, "rb_save", dict(p_data=data, p_rev=1, p_restore=False), ADMIN, "REVISION_CONFLICT")
-    snap = call(db, "rb_backup", dict(p_label="共同管理", p_rev=2), member)
-    assert call(db, "rb_snapshot", dict(p_id=snap)) == data
-    assert len(call(db, "rb_snapshots", who=member)) == 2
-    assert db("select count(*) from robbit_private.books") == "1"
-    decide(record("lin@example.test"), "revoke", member, "REVIEW_CHANGED")
-    decide(record("wei@example.test"), "reject", member)
+    assert fresh["state"] == dict(schema=1,cycles=[],active=None) and fresh["meta"]["revision"] == 1
+    def scope(action,who=ADMIN,cy=None,m=None,t=None,code=None,fail=None):
+        return call(db,"rb_scope",dict(p_action=action,p_cycle=cy,p_member=m,p_ticket=t,p_code=code),who,fail)
+    def save_as(actor,doc,rev,fail=None,restore=False):
+        return call(db,"rb_save",dict(p_data=doc,p_rev=rev,p_restore=restore),actor,fail)
+    for table in ["cycle_access","invites","cycle_requests"]:
+        db(f"set role authenticated; select * from robbit_private.{table};","permission denied")
+    scope("list",None,fail="permission denied")
+    scope("list",second,fail="ADMIN_REQUIRED")
+    assert call(db,"rb_team",who=member)["members"]==[]
+    assert db("select count(*) from robbit_private.books")=="1"
+    decide(record("lin@example.test"), "revoke", member, "OWNER_REQUIRED")
+    decide(record("wei@example.test"), "reject", member,"OWNER_REQUIRED")
+    decide(record("wei@example.test"), "reject")
     assert status(second) == {"role": "rejected"}
     call(db, "rb_open", who=second, fail="ADMIN_REQUIRED")
     decide(record("wei@example.test"), "restore", member, "OWNER_REQUIRED")
     decide(record("wei@example.test"), "restore")
     assert status(second) == {"role": "manager"}
     decide(record("wei@example.test"), "revoke", member, "OWNER_REQUIRED")
-    decide(record("chen@example.test"), "approve", member)
+    decide(record("chen@example.test"), "approve", member,"OWNER_REQUIRED")
+    decide(record("chen@example.test"), "approve")
     assert status(third) == {"role": "manager"}
+    cy=data["cycles"][0]["id"]
+    handle=record("lin@example.test")["request"]
+    save_as(member,data,1,"SCOPE_DENIED")
+    save_as(member,data,1,"OWNER_REQUIRED",True)
+    snap=call(db,"rb_backup",dict(p_label="完整",p_rev=1))
+    for fn,args in [("rb_snapshot",dict(p_id=snap)),("rb_snapshots",{}),("rb_backup",dict(p_label="x",p_rev=1))]:
+        call(db,fn,args,member,"OWNER_REQUIRED")
+    assert call(db,"rb_snapshot",dict(p_id=snap))==data
+    own=sample()
+    created=own["active"]
+    assert save_as(member,own,1)["revision"]==2
+    assert call(db,"rb_open",who=member)["state"]==own
+    assert call(db,"rb_open",who=second)["state"]["cycles"]==[]
+    assert call(db,"rb_open")["state"]["cycles"]==data["cycles"]+own["cycles"]
+    assert scope("list",member)["grants"][0]["origin"]=="created"
+    for action in ("invite","close","assign","remove","approve","reject"):
+        scope(action,member,cy,handle,fail="OWNER_REQUIRED")
+    issue=dict(p_cycle=cy,p_customer=data["cycles"][0]["customers"][0]["id"],p_proof="a"*64,p_days=7,p_rev=2)
+    sid=call(db,"rb_issue",issue)[0]["id"]
+    call(db,"rb_issue",issue,member,"SCOPE_DENIED")
+    call(db,"rb_revoke",dict(p_id=sid),member,"LINK_CHANGED")
+    assert call(db,"rb_open",who=member)["links"]==[]
+    assert save_as(member,own,2)["links"]==[]
+    assert call(db,"rb_open")["state"]["cycles"][0]==data["cycles"][0]
+    scope("assign",cy=cy,m=handle)
+    save_as(member,own,3,"REVISION_CONFLICT")
+    assert len(call(db,"rb_open",who=member)["state"]["cycles"])==2
+    save_as(member,own,4,"SCOPE_DENIED")
+    scope("remove",cy=cy,m=handle)
+    assert call(db,"rb_open",who=member)["state"]==own
+    token=scope("invite",cy=cy)["code"]
+    scope("apply",member,code=token)
+    assert cy not in json.dumps(scope("list",member))
+    t=scope("list")["pending"][0]["ticket"]
+    scope("reject",t=t)
+    scope("approve",t=t,fail="REVIEW_CHANGED")
+    scope("apply",member,code=token)
+    scope("close",cy=cy)
+    assert not scope("list")["pending"]
+    scope("apply",member,code=token,fail="BAD_INVITE")
+    expired=scope("invite",cy=cy)["code"]
+    db("update robbit_private.invites set expires=now()-interval '1 hour'")
+    scope("apply",member,code=expired,fail="BAD_INVITE")
+    token=scope("invite",cy=cy)["code"]
+    assert scope("apply",member,code=token)["state"]=="pending"
+    scope("apply",member,code=token)
+    assert len(scope("list")["pending"])==1
+    assert call(db,"rb_open",who=member)["state"]==own
+    t=scope("list")["pending"][0]["ticket"]
+    scope("approve",member,t=t,fail="OWNER_REQUIRED")
+    scope("approve",t=t)
+    scope("approve",t=t,fail="REVIEW_CHANGED")
+    visible=call(db,"rb_open",who=member)
+    assert len(visible["state"]["cycles"])==2
+    visible["state"]["cycles"][0]["name"]="共同管理者更新"
+    assert save_as(member,visible["state"],6)["revision"]==7
+    assert call(db,"rb_open")["state"]["cycles"][0]["name"]=="共同管理者更新"
+    call(db,"rb_issue",dict(issue,p_rev=7,p_proof="b"*64),member)
+    scope("remove",cy=cy,m=handle)
+    assert call(db,"rb_statement",dict(p_proof="b"*64),None) is None
+    save_as(member,visible["state"],7,"REVISION_CONFLICT")
+    save_as(member,visible["state"],8,"SCOPE_DENIED")
+    assert call(db,"rb_open",who=member)["state"]==own
+    scope("invite",cy=created)
+    save_as(ADMIN,call(db,"rb_open")["state"],8,restore=True)
+    assert not scope("list")["grants"] and not scope("list")["invites"]
+    assert not call(db,"rb_open",who=member)["state"]["cycles"]
+    print("PASS scoped creation, assignment, invitations, rejection, expiration, replay, isolation, revocation and restore.")
     db(f"update auth.users set email='changed@example.test' where id='{third}';")
     assert status(third) == {"role": "changed"}
     call(db, "rb_open", who=third, fail="ADMIN_REQUIRED")
@@ -284,7 +356,7 @@ def team_checks(db):
     assert db("select owner_id from robbit_private.administrator") == ADMIN
     assert len(call(db, "rb_team")["members"]) == 3
     print(
-        "PASS shared ledger, pending, forged role ignored, manager review, self-review denied, duplicate and stale review, reject, suspend, restore, changed identity, book and snapshot isolation."
+        "PASS shared ledger, pending, forged role ignored, owner-only review, self-review denied, duplicate and stale review, reject, suspend, restore, changed identity, book and snapshot isolation."
     )
 
 
@@ -301,10 +373,11 @@ if __name__ == "__main__":
     legacy_two=("20261217000100_ledger.sql", "20261217000200_team.sql")
     legacy_three=legacy_two+("20261218000100_presence.sql",)
     delivery="20261223000100_deliveries.sql"
-    current=legacy_three+(delivery,)
+    legacy_four=legacy_three+(delivery,)
+    current=legacy_four+("20270101000100_cycle_access.sql",)
     # The fixture prefixes are intentionally named, not sliced from a future release.
     assert tuple(p.name for p in sorted(migrations.glob("*.sql")))==current
-    for prefix in (legacy_three, legacy_two):
+    for prefix in (legacy_four, legacy_three, legacy_two):
         pending=current[len(prefix):]
         with tempfile.TemporaryDirectory() as temp:
             old=Path(temp)
@@ -324,8 +397,8 @@ if __name__ == "__main__":
                 assert_migration_log(db(transaction(ADMIN)), already=current)
                 assert call(db,"rb_open")==before and call(db,"rb_snapshot",dict(p_id=snapshot))==ledger
                 assert call(db,"rb_presence",dict(p_session="00000000-0000-4000-8000-000000009000",p_online=True))["members"][0]["online"]
-                source="V2.7.1" if prefix==legacy_three else "V2.4.x"
-                print(f"PASS populated {source} database -> V2.8.1: {len(prefix)} immutable migrations, {len(pending)} new migrations, identical book and snapshot.")
+                source="V2.9.0" if prefix==legacy_four else "V2.7.1" if prefix==legacy_three else "V2.4.x"
+                print(f"PASS populated {source} database -> V3.0.0: {len(prefix)} immutable migrations, {len(pending)} new migrations, identical book and snapshot.")
 
     with database() as db:
         ledger=sample()
@@ -336,4 +409,4 @@ if __name__ == "__main__":
         before=call(db,"rb_open")
         assert_migration_log(db(transaction(ADMIN)), already=current)
         assert call(db,"rb_open")==before and call(db,"rb_snapshot",dict(p_id=snapshot))==ledger
-        print("PASS V2.8.1: four immutable migrations, original book and snapshot unchanged until explicit conversion.")
+        print("PASS V3.0.0: five immutable migrations, original book and snapshot unchanged until explicit conversion.")

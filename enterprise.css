@@ -1237,3 +1237,13 @@ button.inventory-manage {width:100%; margin-bottom:7px;}
 .hot-rank-controls button[aria-pressed="true"]{background:var(--accent-soft,#e7f0e3);color:var(--ink,#214535);border-color:var(--accent,#397552)}
 .hot-rank-name{flex:1;min-width:0;overflow-wrap:anywhere}
 .hot-rank-panel #hot-rank-status{margin:.25rem 0 .5rem}
+
+/* V3 cycle access */
+#scope-panel .rowline,#scope-editor .rowline{gap:12px;flex-wrap:wrap}
+#scope-panel .rowline>div:first-child,#scope-editor .rowline>div:first-child{flex:1 1 175px;min-width:0;overflow-wrap:anywhere}
+#scope-panel bdi,#scope-editor bdi{overflow-wrap:anywhere}
+#scope-editor h3{margin:20px 0 6px}
+#scope-editor h3:first-child{margin-top:0}
+#invitation-result input{font-family:monospace}
+#scope-panel .panel-top{flex-wrap:wrap;gap:10px}
+@media(max-width:520px){#invitation-result .copy-row{display:grid;grid-template-columns:minmax(0,1fr)}}

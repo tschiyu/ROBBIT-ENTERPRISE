@@ -114,6 +114,7 @@ function signOut(message = '已登出。', good = false) {
   clearInterval(presenceTimer);
   clearInterval(presenceRefreshTimer);
   resetPresenceView();
+  pendingInvite='';editingScope='';
   const departing = cloud;
   const departingSession = presenceSession;
   presenceSession = null;
@@ -210,7 +211,7 @@ function loginScreen(message = '', view = 'login', email = '', good = false) {
     ],
     register: [
       '申請共同管理者',
-      '驗證信箱後，現任管理者會在 App 收到申請。核准後即可登入。',
+      '驗證信箱後，主管理者會在 App 收到申請。核准後即可登入。',
       '註冊並寄送驗證信',
     ],
     forgot: [
@@ -242,6 +243,7 @@ function loginScreen(message = '', view = 'login', email = '', good = false) {
   <h2>從接單到收款</h2><p>管理預購、商品與客戶帳款</p></section>
   <section class="login-body"><div class="kicker">TEAM ACCESS　 /　 V${M.VERSION}</div>
   <h1>${title}</h1><p>${sub}</p>
+  ${pendingInvite?'<div class="notice good">已收到週期邀請，請以共同管理者帳號登入後送出申請。</div>':''}
   ${config ? form : ''}
   <div role="status" aria-live="polite" id="login-info" class="${good ? 'positive' : ''}">${E(config ? message : '本站尚未完成雲端部署。請依操作手冊設定 GitHub Actions。')}</div>
   ${
@@ -318,11 +320,11 @@ function loginScreen(message = '', view = 'login', email = '', good = false) {
 
 let waitingForCloud = false;
 async function enterBook(cl, book, restore = false, guard = () => true) {
-  const rows = await cl.list();
+  const rows = cl.role==='owner' ? await cl.list() : [];
   M.validate(book.state);
   let legacy = false;
   try {
-    legacy = (await S.load()).state.cycles.some((w) => !w.demo);
+    legacy = cl.role==='owner' && (await S.load()).state.cycles.some((w) => !w.demo);
   } catch {}
   if (!guard() || !Device.current(cl))
     throw Object.assign(Error('登入狀態已變更。'), { expired: true });
@@ -351,6 +353,7 @@ async function enterBook(cl, book, restore = false, guard = () => true) {
   presenceTimer = setInterval(() => pollPresence(false), 30000);
   go('home');
   pollPresence(false);
+  if(pendingInvite) showInviteRequest();
   if (!kept) notify('瀏覽器無法保留登入。請允許網站儲存資料，並使用一般瀏覽模式。');
 }
 async function reopen() {
@@ -418,7 +421,16 @@ async function checkAccess() {
   if (!cl || document.hidden || !navigator.onLine) return;
   try {
     const { role } = await cl.rpc('rb_access');
-    if (cl === cloud && role !== cl.role) signOut('管理權限已變更，請聯絡主管理者或重新登入。');
+    if (cl === cloud && role !== cl.role) return signOut('管理權限已變更，請聯絡主管理者或重新登入。');
+    if(cl===cloud && role==='manager'){
+      const info=await scopeCall(cl,'list');
+      if(cl!==cloud||busy)return;
+      const ids=new Set(info.grants.map(g=>g.cycle)), current=formal(state).cycles;
+      if(current.some(x=>!ids.has(x.id))||(!dialog.open&&current.length!==ids.size)) {
+        await refreshBook();
+        notify('可存取的週期已更新。');
+      }
+    }
   } catch {
     // An HTTP permission denial is handled by onExpired. A transport error is retried.
   }
@@ -508,11 +520,116 @@ function resumePresence() {
   schedulePresenceRefresh();
   pollPresence(page==='team');
 }
+// Member handles are issued by rb_team. PostgreSQL checks every action and identity.
+let pendingInvite='',editingScope='';
+function scopeCall(client,action,params={}) {
+  return client.rpc('rb_scope',{p_action:action,p_cycle:null,p_member:null,p_ticket:null,p_code:null,...params});
+}
+function inviteCode(value) {
+  let raw=String(value).trim();
+  if(raw.includes('#')){
+    try {raw=new URLSearchParams(new URL(raw).hash.slice(1)).get('invite')||'';}
+    catch {return '';}
+  }
+  raw=raw.replace(/[-\s]/g,'').toLowerCase();
+  return /^[a-f0-9]{32}$/.test(raw)?raw:'';
+}
+function takeInvite(){
+  if(!config||!location.hash.startsWith('#invite='))return false;
+  pendingInvite=inviteCode(location.href);
+  history.replaceState(null,'',location.pathname+location.search);
+  if(!pendingInvite)notify('邀請格式錯誤，請重新開啟完整連結。');
+  else if(cloud)showInviteRequest();
+  else if($('#login-info'))$('#login-info').textContent='已收到週期邀請，請以共同管理者帳號登入後送出申請。';
+  return true;
+}
+function showInviteRequest(){
+  const cl=cloud,code=pendingInvite;
+  pendingInvite='';
+  if(cl?.role!=='manager')return notify('主管理者已可存取全部週期。');
+  modal('申請存取權限','<p>申請帳號　<bdi>'+E(cloudUser)+'</bdi></p>'+
+    field('邀請碼或專屬連結',textInput('invitation',code,'text','required autocomplete="off" autocapitalize="off"'))+
+    '<p class="muted">送出後由主管理者審核，核准前不會顯示週期資料。</p>',async fd=>{
+      const code=inviteCode(fd.get('invitation'));
+      if(!code)throw Error('請輸入完整的 32 碼邀請碼或邀請連結。');
+      const answer=await scopeCall(cl,'apply',{p_code:code});
+      if(cloud!==cl)return;
+      dialog.close();
+      if(answer.state==='granted'){await refreshBook();notify('已擁有此週期權限。');return;}
+      go('team');notify('申請已送出，請等待主管理者核准。');
+    },'送出申請');
+}
+const grantSource={created:'自行建立',assigned:'直接指派',approved:'申請核准'};
+function accessPanel(){
+  const info=roster.scope, xs=state.cycles.filter(x=>!x.demo);
+  if(cloud.role==='manager'){
+    return `<section class="panel team-panel" id="scope-panel"><div class="panel-top"><h2>我的週期</h2>${btn('申請存取權限','scope-apply','','primary')}</div>
+      ${xs.map(x=>`<div class="rowline"><strong>${E(x.name)}</strong>${badge(grantSource[info.grants.find(g=>g.cycle===x.id)?.origin]||'可編輯')}</div>`).join('')||'<p>尚無正式週期。可自行建立或向主管理者申請。</p>'}
+      <h3>待審核的週期申請（${info.pending.length}）</h3>
+      ${info.pending.map(r=>`<div class="rowline"><span>${E(stamp(r.sent))} 送出</span>${badge('等待核准','warn')}</div>`).join('')}
+      <p class="muted">核准後按「重新整理」即可查看。已拒絕或邀請失效的申請會移除。</p></section>`;
+  }
+  return `<section class="panel" id="scope-panel"><div class="panel-top"><h2>週期權限</h2>${badge(info.pending.length+' 件待審核',info.pending.length?'warn':'')}</div>
+    ${info.pending.map(r=>`<div class="rowline scope-review"><div><strong>${E(find(xs,r.cycle)?.name||'請重新整理帳本')}</strong><br>${E(r.name)} · <bdi>${E(r.email)}</bdi><div class="muted">${E(stamp(r.sent))}</div></div><div class="actions">${btn('拒絕申請','scope-reject',r.ticket,'small danger')}${btn('核准存取','scope-approve',r.ticket,'small primary')}</div></div>`).join('')}
+    ${xs.map(x=>`<div class="rowline"><div><strong>${E(x.name)}</strong><div class="muted">${E(x.start)} ～ ${E(x.end)} · ${info.grants.filter(g=>g.cycle===x.id).length} 位成員</div></div>${btn('管理權限','scope-edit',x.id,'small')}</div>`).join('')||'<p>請先建立正式週期。</p>'}
+    <p class="muted">核准帳號後，再指定可編輯的週期。升級前建立的週期請逐一指派。</p></section>`;
+}
+function scopeEditor(id){
+  const info=roster.scope,x=find(state.cycles,id);
+  if(!x||x.demo||cloud.role!=='owner')throw Error('請重新整理後再試。');
+  const inv=info.invites.find(i=>i.cycle===id);
+  const rows=roster.members.filter(m=>m.state==='approved'||info.grants.some(g=>g.member===m.request&&g.cycle===id));
+  editingScope=id;
+  modal('管理週期權限',`<div id="scope-editor"><h3>${E(x.name)}</h3><p class="muted">${E(x.start)} ～ ${E(x.end)} · 主管理者永遠可存取</p>
+    <h3>邀請申請</h3><p>${inv?'邀請有效至 '+E(stamp(inv.expires)):'新邀請 7 天內有效，可供多位成員申請。'} 核准後才可存取。</p>
+    <div class="actions">${btn(inv?'重新產生邀請':'產生邀請','scope-invite',id,'primary')}${inv?btn('停用邀請','scope-close',id,'danger'):''}</div>
+    <h3>共同管理者</h3>
+    ${rows.map(m=>{
+      const grant=info.grants.find(g=>g.cycle===id&&g.member===m.request);
+      const label=m.state!=='approved'?'帳號停用':!m.valid?'身分待確認':grant?grantSource[grant.origin]:'尚未授權';
+      return `<div class="rowline"><div><strong>${E(m.name)}</strong> ${badge(label)}<br><bdi>${E(m.email)}</bdi></div>${grant?btn('撤銷權限','scope-remove',m.request,'small danger'):m.valid?btn('指派編輯權','scope-assign',m.request,'small'):''}</div>`;
+    }).join('')||'<p>尚無已核准成員。</p>'}
+    <p class="muted">編輯權包含客戶、訂單、財務、匯出及客戶分享。只有主管理者與有權限的建立者可刪除整個週期。</p></div>`);
+}
+async function changeScope(action,id){
+  const cl=cloud;
+  if(cl?.role!=='owner')throw Error('只有主管理者可管理週期權限。');
+  const info=roster.scope;
+  if(action==='edit')return scopeEditor(id);
+  const request=['approve','reject'].includes(action)?info.pending.find(r=>r.ticket===id):null;
+  const member=['assign','remove'].includes(action)?roster.members.find(m=>m.request===id):null;
+  const cy=request?.cycle||(member?editingScope:id);
+  const x=find(state.cycles,cy);
+  if(!x||x.demo)throw Error('請先重新整理帳本。');
+  const params=request?{p_ticket:id}:member?{p_cycle:cy,p_member:id}:{p_cycle:cy};
+  const who=request?.email||member?.email||'';
+  const prompts={approve:'核准存取',reject:'拒絕申請',assign:'指派編輯權',remove:'撤銷編輯權並停用此成員在本週期發出的新版客戶分享',close:'停用邀請並取消待審申請',invite:'重新產生邀請並取消舊碼及待審申請'};
+  if((action!=='invite'||info.invites.some(i=>i.cycle===cy))&&!confirm(prompts[action]+'？\n'+x.name+'\n'+who))return;
+  const answer=await scopeCall(cl,action,params);
+  if(cl!==cloud)return;
+  dialog.close();
+  if(['assign','remove','approve'].includes(action))await refreshBook();
+  if(cl!==cloud||page!=='team')return;
+  await loadTeam();
+  if(cl!==cloud||page!=='team'||!roster)return;
+  if(action==='invite'){
+    const url=new URL('./',location.href);
+    url.hash='invite='+answer.code;
+    modal('分享週期邀請',`<div id="invitation-result"><h3>${E(x.name)}</h3><p>有效至 ${E(stamp(answer.expires))}。任選一種方式傳給共同管理者。</p>
+      ${field('邀請碼',`<div class="copy-row"><input id="invite-code" readonly value="${E(answer.code)}">${btn('複製邀請碼','copy-field','invite-code')}</div>`)}
+      ${field('專屬連結',`<div class="copy-row"><input id="invite-url" readonly value="${E(url.href)}">${btn('複製連結','copy-field','invite-url')}</div>`)}
+      <p id="copy-status" role="status"></p><p class="muted">關閉後無法再次查看原碼。重新產生會取消舊邀請及待審申請。</p></div>`);
+  }else{
+    if(member||action==='close')scopeEditor(cy);
+    notify('週期權限已更新');
+  }
+}
+
 function team() {
   const owner = cloud.role === 'owner';
   const head = heading(
     '管理者與帳號',
-    '共同管理者能查看收支、編輯訂單、還原帳本及審核新申請。',
+    '主管理者管理帳號及週期權限。共同管理者可建立週期或申請存取。',
     btn('更新名單', 'team-refresh'),
   );
   const self = `<section class="panel account-card"><div class="account-summary"><span class="account-symbol">${icon('shield')}</span><div><div class="kicker">我的帳號　·　${roleName()}</div><strong>${E(cloudUser)}</strong></div></div>
@@ -524,6 +641,7 @@ function team() {
       self + onlinePanel +
       '<div class="panel" role="status" id="team-loading">正在讀取申請與成員名單…</div>'
     );
+  if(!owner)return head+self+accessPanel()+onlinePanel;
   const entry = (m) => {
     const action = (key, cl = '') =>
       btn(reviewActions[key], 'team-' + key, m.request, 'small ' + cl);
@@ -551,9 +669,9 @@ function team() {
     closed = rows.filter((m) => ['revoked', 'rejected'].includes(m.state));
   return (
     head +
-    self + onlinePanel +
+    self + accessPanel() + onlinePanel +
     `<section class="panel team-panel"><div class="panel-top"><h2>待審核 ${badge(String(pending.length), 'warn')}</h2><span class="muted">僅列出已驗證信箱的申請</span></div>
-    ${pending.length ? '<p class="review-note">請透過其他管道核對完整信箱。姓名由申請人填寫，核准後會開放整本帳務。</p>' + pending.map(entry).join('') : '<p class="muted">目前沒有待審核申請。</p>'}</section>
+    ${pending.length ? '<p class="review-note">請透過其他管道核對完整信箱。姓名由申請人填寫，核准帳號後仍需另外授權週期。</p>' + pending.map(entry).join('') : '<p class="muted">目前沒有待審核申請。</p>'}</section>
     <section class="panel team-panel"><div class="panel-top"><h2>管理成員 ${badge(String(active.length + 1))}</h2><span class="muted">主管理者可停用或恢復共同管理者</span></div>
       <div class="team-row"><div class="team-who"><div>${badge('主管理者')}${owner ? '　（你）' : ''}</div><bdi>${E(roster.owner)}</bdi></div></div>
       ${active.map(entry).join('')}</section>
@@ -565,9 +683,9 @@ async function loadTeam() {
     ticket = ++rosterVersion;
   if (!isManager(cl)) return;
   try {
-    const result = await cl.rpc('rb_team');
+    const [result,scope] = await Promise.all([cl.rpc('rb_team'),scopeCall(cl,'list')]);
     if (cloud !== cl || ticket !== rosterVersion || page !== 'team') return;
-    roster = result;
+    roster = {...result,scope};
     $('#content').innerHTML = team();
     pollPresence();
   } catch (e) {
@@ -585,9 +703,9 @@ function decideMember(action, id) {
   const positive = ['restore', 'approve'].includes(action);
   const word = reviewActions[action];
   const notice = positive
-    ? '對方將可查看收入、支出及結餘、編輯全部正式週期、備份與還原帳本、分享對帳單及審核新申請。'
+    ? '可自行建立週期。新帳號須另行指派週期，恢復帳號會重新啟用原有週期權限。'
     : action === 'revoke'
-      ? '停用後，系統會拒絕這個帳號的後續帳本請求。已取得的資料及已發出的客戶分享不會自動收回。'
+      ? '停用後，系統會拒絕這個帳號的後續帳本請求。此帳號在新版發行的客戶分享會失效，原週期權限保留至恢復。'
       : '對方將無法登入帳本。若日後要開放權限，須由主管理者恢復。';
   modal(
     word + '管理權限',
@@ -677,7 +795,7 @@ async function refreshBook() {
   try {
     const cl = cloud,
       active = state.active;
-    const [fresh, rows] = await Promise.all([cl.rpc('rb_open'), cl.list()]);
+    const [fresh, rows] = await Promise.all([cl.rpc('rb_open'), cl.role==='owner'?cl.list():[]]);
     if (cl !== cloud) return;
     const data = M.validate(fresh.state);
     data.cycles.push(
@@ -689,6 +807,7 @@ async function refreshBook() {
     links = fresh.links;
     meta = fresh.meta;
     cloudRows = rows;
+    roster=null;rosterVersion++;
     if (dialog.open) dialog.close();
     render();
     notify('已重新讀取雲端帳本');
@@ -698,7 +817,7 @@ async function refreshBook() {
 }
 function authorizationPanel() {
   const rows = links.filter((l) => Date.parse(l.expiresAt) > Date.now());
-  return `<section class="panel"><div class="panel-top"><h2>有效分享 · 全部週期</h2>${badge(rows.length + ' 份')}</div>
+  return `<section class="panel"><div class="panel-top"><h2>有效分享 · 可見週期</h2>${badge(rows.length + ' 份')}</div>
   ${
     rows
       .map((l) => {
@@ -761,12 +880,15 @@ async function copyField(id) {
   el.select();
   try {
     await navigator.clipboard.writeText(el.value);
-    $('#copy-status').textContent = id === 'share-code' ? '已複製查閱碼' : '已複製專屬連結';
+    $('#copy-status').textContent = id==='invite-code'?'已複製邀請碼':id === 'share-code' ? '已複製查閱碼' : '已複製專屬連結';
   } catch {
     if ($('#copy-status')) $('#copy-status').textContent = '請長按或按 Ctrl+C 複製已選取文字。';
   }
 }
 function accountSettings() {
+  if(cloud.role==='manager')return heading('我的備份與分享','僅包含有權存取的正式週期',btn('登出','cloud-logout'))+
+    `<section class="panel"><h2>${E(cloudUser)}</h2><p>編輯時自動儲存至雲端。整本快照與還原由主管理者操作。</p>
+    <div class="actions">${btn('下載可見週期備份','backup','','primary')}${btn('申請存取權限','scope-apply')}${btn('修改密碼','change-password')}</div></section>`+authorizationPanel()+appSettings();
   return (
     heading(
       '雲端帳本與備份',
@@ -777,7 +899,7 @@ function accountSettings() {
     <p class="muted">帳本版本 ${meta.revision}　·　${E(stamp(meta.updatedAt))}　·　正式週期儲存成功後，客戶即可重新整理查閱。</p>
     <div class="actions">${btn('下載完整備份', 'backup', '', 'primary')}${btn('選擇 JSON 還原', 'restore')}${legacyAvailable ? btn('下載此裝置舊資料', 'legacy') : ''}</div>
     <input type="file" id="restore-input" accept=".json,application/json" hidden>
-    <p class="muted">雲端與下載備份均排除示範週期。還原將替換全部正式週期、建立還原前快照並撤銷全部分享。</p></section>
+    <p class="muted">雲端與下載備份均排除示範週期。還原將替換全部正式週期、建立還原前快照並清除週期授權、邀請及分享。</p></section>
     ${authorizationPanel()}
     <section class="panel"><div class="panel-top"><h2>雲端快照</h2>${btn('建立雲端備份', 'cloud-backup', '', 'primary')}</div>
     <p class="muted">顯示最近 100 筆，含主管理者先前的備份。快照可還原至雲端帳本。</p>
@@ -894,8 +1016,8 @@ function cycleBadge(x) {
           : badge('進行中');
 }
 function quickSaveIcon() {
-  const label = cloud ? '保存至雲端' : '保存至本機';
-  const tip = cloud ? '建立全部正式週期的雲端快照' : '下載全部本機週期的 JSON 備份';
+  const label = cloud?.role==='manager' ? '下載可見週期 JSON' : cloud ? '保存至雲端' : '保存至本機';
+  const tip = cloud?.role==='manager' ? '雲端自動儲存，下載可見週期 JSON' : cloud ? '建立全部正式週期的雲端快照' : '下載全部本機週期的 JSON 備份';
   return `<button type="button" class="save-quick" data-act="quick-save" aria-label="${label}" title="${label} · ${tip}">${icon('save')}</button>`;
 }
 async function saveNow() {
@@ -910,6 +1032,7 @@ async function saveNow() {
       return;
     }
     if (!navigator.onLine) throw Error('目前離線，連線後才能保存雲端快照。');
+    if(cl.role==='manager'){await localBackup();if(cl===cloud)notify('已下載可存取週期的 JSON 備份。');return;}
     const count = formal(state).cycles.length;
     if (!count && c()?.demo) throw Error('目前只有示範週期，雲端快照只保存正式資料。');
     const label = '整本保存 · ' + stamp(new Date()) + ' · 版本 ' + meta.revision;
@@ -1066,7 +1189,7 @@ function home() {
   let x = c();
   if (!x)
     return (
-      heading('營運總覽', '建立週期，即可開始營運管理') +
+      heading('營運總覽', '建立週期，即可開始營運管理',cloud?.role==='manager'?btn('申請存取權限','scope-apply','','primary'):'') +
       `<section class="hero onboarding"><div><span class="eyebrow">ROBBIT ENTERPRISE</span><h2>開始你的第一個銷售活動</h2><p>建立週期、商品與價格，接著登記訂單及收款。</p><div class="actions">${btn(icon('plus') + ' 建立第一個週期', 'cycle-new', '', 'primary')}${btn('體驗示範週期', 'demo-new', '', 'outline')}</div></div><img src="assets/logo.webp" alt="ROBBIT 品牌 Logo"></section><div class="grid2"><section class="panel"><h2>第一次使用</h2><ol class="setup-list"><li>建立營運週期及期間</li><li>載入參考商品或自行建立商品</li><li>輸入價格、庫存與客戶</li><li>建立訂單並登記收款</li></ol></section><section class="panel"><h2>資料備份</h2><p class="muted">${cloud ? '可還原原有 JSON 或雲端快照。此操作會取代全部正式週期。' : '本機自動儲存，請定期下載 JSON。正式雲端版可分享對帳單。'}</p>${btn('前往備份管理', 'nav', 'settings')} ${cloud && legacyAvailable ? btn('下載此裝置舊資料', 'legacy') : ''}</section></div>`
     );
   let s = M.summary(x),
@@ -1383,14 +1506,14 @@ function cycles() {
     heading(
       '週期管理',
       '建立、切換、複製商品或封存銷售活動',
-      btn('體驗示範', 'demo-new', '', '') + btn('＋ 建立週期', 'cycle-new', '', 'primary'),
+      (cloud?.role==='manager'?btn('申請存取權限','scope-apply'):cloud?btn('週期權限','nav','team'):'')+btn('體驗示範', 'demo-new', '', '') + btn('＋ 建立週期', 'cycle-new', '', 'primary'),
     ) +
     `<section class="panel">${
       state.cycles.length
         ? state.cycles
             .map((x) => {
               let s = M.summary(x);
-              return `<div class="rowline" style="flex-wrap:wrap"><div><strong style="font-size:17px">${E(x.name)}</strong> ${cycleBadge(x)} ${x.id === state.active ? badge('目前使用') : ''}<div class="muted">${E(x.start)} ～ ${E(x.end)} · ${x.products.length} 項商品 · ${s.orders} 筆訂單</div><div class="muted">營收 ${F(s.revenue)}　應收 ${F(s.receivable)}</div></div><div class="actions">${btn('切換', 'cycle-switch', x.id, 'small')}${btn('編輯', 'cycle-edit', x.id, 'small')}${btn(x.closed ? '重新開啟' : '封存', 'cycle-toggle', x.id, 'small')}${btn('刪除', x.demo ? 'demo-delete' : 'cycle-delete', x.id, 'small danger')}</div></div>`;
+              return `<div class="rowline" style="flex-wrap:wrap"><div><strong style="font-size:17px">${E(x.name)}</strong> ${cycleBadge(x)} ${x.id === state.active ? badge('目前使用') : ''}<div class="muted">${E(x.start)} ～ ${E(x.end)} · ${x.products.length} 項商品 · ${s.orders} 筆訂單</div><div class="muted">營收 ${F(s.revenue)}　應收 ${F(s.receivable)}</div></div><div class="actions">${btn('切換', 'cycle-switch', x.id, 'small')}${btn('編輯', 'cycle-edit', x.id, 'small')}${btn(x.closed ? '重新開啟' : '封存', 'cycle-toggle', x.id, 'small')}${cloud?.role==='manager'&&!x.demo&&!meta.created?.includes(x.id)?'':btn('刪除', x.demo ? 'demo-delete' : 'cycle-delete', x.id, 'small danger')}</div></div>`;
             })
             .join('')
         : empty('尚未建立營運週期', '例如 2027 年節限定。')
@@ -2371,10 +2494,12 @@ function exportCSV(kind) {
   downloadReport(rr[kind]);
 }
 async function localBackup() {
-  const record = cloud ? await cloud.rpc('rb_open') : await S.load();
+  const client=cloud;
+  const record = client ? await client.rpc('rb_open') : await S.load();
+  if(client!==cloud)return;
   if (record.meta.revision !== meta.revision)
     throw Error('其他裝置或頁籤已更新帳本，請重新整理再備份');
-  S.download('ROBBIT_backup_' + M.today() + '.json', JSON.stringify(record.state, null, 2));
+  S.download((cloud?.role==='manager'?'ROBBIT_visible_':'ROBBIT_backup_') + M.today() + '.json', JSON.stringify(record.state, null, 2));
 }
 async function restoreData(data, source) {
   M.validate(data);
@@ -2384,7 +2509,7 @@ async function restoreData(data, source) {
     data = formal(data);
   }
   const target = cloud
-    ? '雲端所有正式週期並撤銷全部客戶分享，同時建立還原前快照'
+    ? '雲端所有正式週期並清除全部週期授權、邀請、待審申請與客戶分享，同時建立還原前快照。還原後須重新指派權限'
     : '本機所有週期，並保留還原前快照';
   if (
     !confirm('使用 ' + source + ' 還原 ' + data.cycles.length + ' 個週期？將替換' + target + '。')
@@ -2406,9 +2531,22 @@ async function restoreData(data, source) {
 }
 async function runAction(a, id) {
   if (config && !cloud) throw Error('請先登入管理者帳號');
+  if(cloud?.role==='manager' && a==='export'){
+    const cl=cloud, info=await scopeCall(cl,'list');
+    if(cloud!==cl)return;
+    if(c()&&!c().demo&&!info.grants.some(g=>g.cycle===c().id)){
+      await refreshBook();throw Error('權限已變更，無法匯出此週期。');
+    }
+  }
+  if(cloud?.role==='manager'&&['legacy','restore','undo-restore','cloud-restore','cloud-backup'].includes(a))
+    throw Error('只有主管理者可操作完整備份。');
   if (busy && a !== 'close') throw Error('正在處理，請稍候');
   let x = c();
   switch (a) {
+    case 'scope-apply':return showInviteRequest();
+    case 'scope-invite':case 'scope-close':case 'scope-edit':
+    case 'scope-approve':case 'scope-reject':case 'scope-assign':case 'scope-remove':
+      return changeScope(a.slice(6),id);
     case 'share':
       shareWindow(id);
       break;
@@ -2430,7 +2568,7 @@ async function runAction(a, id) {
       if (cloud) changeMyPassword();
       break;
     case 'team-refresh':
-      await loadTeam();
+      await refreshBook();
       break;
     case 'hot-rank-all':
       if(page==='home'&&c()) setHotRankCount('all');
@@ -2775,6 +2913,7 @@ window.addEventListener('pageshow', (event) => {
 });
 document.addEventListener('visibilitychange', () => {checkAccess();resumePresence();});
 window.addEventListener('hashchange', () => {
+  if(takeInvite())return;
   if (!config || !/(?:^#|&)(access_token|refresh_token|type|error|error_code)=/.test(location.hash))
     return;
   if (cloud || resetClient) history.replaceState(null, '', location.pathname);
@@ -2811,7 +2950,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('離線安裝未完成', e));
 }
 if (config || !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname))
-  await startAccount();
+  {takeInvite();await startAccount();}
 else
   try {
     ({ state, meta } = await S.load());

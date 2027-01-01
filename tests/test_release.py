@@ -17,7 +17,7 @@ class Release(unittest.TestCase):
         names = tuple(Path(p).name for p in release.MIGRATIONS)
         # Reproduce the V2.8.0 screenshot: 3 existing + 1 newly staged.
         log = "\n".join([*(f"Already applied: {n}" for n in names[:3]),
-                         f"Staged: {names[3]}"])
+                         *(f"Staged: {n}" for n in names[3:])])
         self.assertEqual(log.count("Already applied:"), 3)
         assert_migration_log(log, already=names[:3], staged=names[3:])
         with self.assertRaisesRegex(AssertionError, "Unexpected migration log"):
